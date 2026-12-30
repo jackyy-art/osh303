@@ -244,3 +244,21 @@ kbd{background:var(--ink);color:var(--paper);box-shadow:none}
 .nightRow small{grid-column:1/-1;color:#c6deef}
 .nightRow:hover,.tabs button[aria-pressed=true]{background:#305080}
 .tabs button{padding:.55em}
+/* Chapter tickets */
+#shade section:has(.tickets){width:min(56rem,94vw);padding:1.45rem 2rem}
+.tickets{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;text-align:left}
+.ticket{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:.3rem;background:#20375c;color:var(--paper);border:2px solid #08152e;padding:0 1rem .8rem;box-shadow:.25rem .25rem #09152e;line-height:1.5;font-size:1rem}
+.ticket .shot{width:calc(100% + 2rem);height:min(17vh,9rem);margin:0 -1rem .4rem;background:var(--cover) center 30%/cover;border-bottom:2px solid #0b1830}
+.ticket small{color:var(--mint);letter-spacing:.1em}
+.ticket b{font-size:1.22rem}
+.ticket span{color:#c2d7ef;font-size:.94rem}
+.ticket strong{margin-top:auto;padding-top:.35rem}
+.ticket:disabled{opacity:1;cursor:default;background:#1d2c48}
+.ticket:disabled .shot{filter:grayscale(.8) brightness(.55)}
+.ticket:disabled strong{color:#aec4dc!important}
+.ticket:enabled:is(:focus,:hover){outline:2px solid var(--butter);outline-offset:2px}
+#heat.delivery{width:auto;max-width:21rem}
+#heat.delivery div{font-size:1.07rem}
+#heat.delivery meter{width:100%;accent-color:var(--butter)}
+#heat.delivery.danger div{color:#ff876d}
+@media(max-height:500px){#shade section:has(.tickets){padding:.7rem 1.4rem}#copy:has(.tickets){margin:.45rem 0 .8rem}.ticket .shot{height:15vh}.ticket{gap:.15rem}.ticket b{font-size:1.12rem}}

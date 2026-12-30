@@ -29,9 +29,9 @@
     <h1><span>嘘<em>！</em><svg viewBox="0 0 80 64"><path d="M8 34 17 4M25 42 61 13M33 57 75 51"/></svg></span>别吵醒他们</h1>
     <p><span>303</span> 深 夜 潜 行</p>
   </div>
-  <div class="episode"><i data-icon="bowl"></i><div><small>第 一 夜</small><h2>凌晨两点的红烧牛肉面</h2></div></div>
+  <div class="episode"><i data-icon="bowl"></i><div><small>第 一 夜  ·  第 二 夜</small><h2>泡面夜宵与外卖吊篮</h2></div></div>
   <button id="start" class="gold" disabled><i data-icon="play"></i><span>准备中…</span><kbd>↵</kbd></button>
-  <button id="mic"><i data-icon="mic"></i> 开启真声模式 <span>›</span></button>
+  <button id="mic"><i data-icon="mic"></i> 第一夜 · 真声模式 <span>›</span></button>
 </section>
 <button id="record"></button><small id="simple" hidden>简化画面</small>
 <section id="hud" hidden>
@@ -59,7 +59,7 @@
 </main>
 <script src="src/game.js"></script><script src="src/engine.js"></script>
 <script src="src/dorm.js"></script><script src="src/pose.js"></script>
-<script src="src/sound.js"></script><script src="src/progress.js"></script><script src="src/main.js"></script>
+<script src="src/sound.js"></script><script src="src/progress.js"></script><script src="src/delivery.js"></script><script src="src/chapters.js"></script><script src="src/main.js"></script>
 <script>
 if(location.protocol==='file:')boot()
 else import('./node_modules/three/build/three.module.js').then(boot,()=>boot())

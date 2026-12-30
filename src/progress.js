@@ -20,6 +20,9 @@ class NightProgress {
      return {...ch,key,cards,best,wins:Math.max(valid(data.wins),Number(best>0)),stars:Math.min(3,valid(data.stars)),fastest:valid(data.fastest)}
    })
  }
+ available(entry){
+   return this.entries.includes(entry)&&(!entry.requires||this.entries.some(e=>e.id===entry.requires&&e.wins>0))
+ }
  get total(){return this.entries.reduce((n,e)=>n+e.best,0)}
  save({key,cards,best,wins,stars,fastest}){
    try{this.storage?.setItem(key,JSON.stringify({cards:[...cards],best,wins,stars,fastest}))}

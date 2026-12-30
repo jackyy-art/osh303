@@ -64,11 +64,11 @@ function boot(T){
  const set=(sel,val)=>{const el=$(sel);if(el.textContent!==val)el.textContent=val}
  const start=$('#start')
  if(window.stills?.album)document.documentElement.style.setProperty('--album','url("'+window.stills.album+'")')
- const chapters=[{id:'noodles',label:'第一夜',title:'凌晨两点的红烧牛肉面',stories}]
+ const chapters=createChapters(stories)
  let storage
  try{storage=window.localStorage}catch{}
  const progress=new NightProgress(chapters,storage)
- const active=progress.entries[0],collection=active.cards
+ let active=progress.entries[0]
  let flashUntil=0
  const tally=()=>set('#album span',progress.entries.reduce((n,e)=>n+e.cards.size,0)+' / '+chapters.reduce((n,e)=>n+e.stories.length,0))
  tally()
@@ -77,7 +77,7 @@ function boot(T){
      if(!progress.unlock(active,id))continue
      tally()
      flashUntil=game.time+150
-     $('#souvenir').innerHTML='<span class="portrait p'+id+'"></span>夜话入册　'+stories[id][1]
+     $('#souvenir').innerHTML='<span class="portrait p'+id+'"></span>夜话入册　'+active.stories[id][1]
    }
    $('#souvenir').hidden=game.time>=flashUntil||game.done
  }
@@ -206,14 +206,32 @@ function boot(T){
  }
  function record(){set('#record','个人积分　'+progress.total+' 分　›')}
  $('#record').onclick=()=>album(false,active,true)
+ function choose(){
+   home()
+   const rows=progress.entries.map((e,i)=>{
+     const open=progress.available(e)
+     const image=window.stills?.[e.image]||'src/stills/'+e.image+'.webp'
+     const status=!open?'通关第一夜解锁':e.wins?'★'.repeat(e.stars)+'　'+e.best+' 分':i?'已解锁':'开始潜行'
+     return '<button class="ticket" data-play="'+i+'" '+(open?'':'disabled')+'><span class="shot" style="--cover:url('+image+')"></span><small>'+e.label+'　 /　0'+(i+1)+'</small><b>'+e.title+'</b><span>'+e.summary+'</span><strong>'+status+(open?'　›':'')+'</strong></button>'
+   })
+   dialog('DORM 303　 /　夜间行动','选择关卡','<div class="tickets">'+rows.join('')+'</div>'+(progress.saved?'':'进度仅在本次打开期间保留。'),[['主菜单',home]])
+   document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>launch(progress.entries[+b.dataset.play]))
+   const next=progress.entries.findIndex(e=>progress.available(e)&&!e.wins)
+   $('[data-play="'+(next<0?progress.entries.indexOf(active):next)+'"]').focus({preventScroll:true})
+ }
+ function launch(entry){
+   if(!progress.available(entry))return
+   active=entry
+   play()
+ }
  function home(){
-   ++token;clear();snd.stopMic();game=null;mode='manual';showScreen(false);record();resume()
+   ++token;clear();snd.stopMic();game=null;resetView();cam=null;mode='manual';showScreen(false);record();resume()
  }
  function play(mic=false){
    clear()
    if(!mic)snd.stopMic()
    mode=mic?'mic':'manual'
-   resetView();snd.start();game=new Night();game.sound=id=>snd.play(id,(game.stop-36)/60)
+   resetView();snd.start();game=active.create();set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>snd.play(id,(game.stop-36)/60)
    flashUntil=0;game.wait=42;shown=''
    showScreen(true);resume();hud()
  }
@@ -223,11 +241,11 @@ function boot(T){
    ++token;snd.stopMic();mode='manual'
    const choices=[[playing?'继续潜行':'知道了',resume]]
    if(playing){
-     choices.push(['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
+     choices.push(['选择关卡',choose],['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
      if(wasMic)choices.push(['重新开麦',()=>mic(true)])
    }
-   dialog('DORM 303   /   第一夜',help?'潜行指南':'夜深了，歇一会儿',
-   (help?'<strong>呼噜响时动，室友翻身就停。</strong>\n金色节拍能盖住声音。按住慢撕、慢吃，轻点可抢时间。警觉满格就会吵醒室友。\n\n拖动画面旋转，滚轮或双指缩放，右键或双指平移，R 复位。移动方向跟随镜头。\nWASD 或方向键移动，Shift 潜行。摇杆轻推慢走，推满快走。梯上向下或向上，松开停住。靠近目标后空格或点击操作，按 E 选第二项。吹面时向上拖动或按 Shift 加力。Esc 暂停。\n\n真声模式下可用轻吹降温，其他操作仍用按键。手电扫窗时保持安静。':'')+
+   dialog('DORM 303   /   '+(game?active.label:'潜行指南'),help?'潜行指南':'夜深了，歇一会儿',
+   (help&&game&&active.help?active.help:help?'<strong>呼噜响时动，室友翻身就停。</strong>\n金色节拍能盖住声音。按住慢撕、慢吃，轻点可抢时间。警觉满格就会吵醒室友。\n\n拖动画面旋转，滚轮或双指缩放，右键或双指平移，R 复位。移动方向跟随镜头。\nWASD 或方向键移动，Shift 潜行。摇杆轻推慢走，推满快走。梯上向下或向上，松开停住。靠近目标后空格或点击操作，按 E 选第二项。吹面时向上拖动或按 Shift 加力。Esc 暂停。\n\n真声模式下可用轻吹降温，其他操作仍用按键。手电扫窗时保持安静。':'')+
    (why?'\n'+why:'')+(wasMic?'\n麦克风已释放，直接继续将使用手动模式。':''),choices)
  }
  function pause(){
@@ -263,16 +281,18 @@ function boot(T){
      $('#hud').hidden=true
      const caption=document.createElement('div')
      caption.className='reaction'
-     caption.textContent=['林学霸：这道题，叫半夜加餐？','张雷公：谁把我叫醒了？','王老六：又踩我床架！','李大爷：303，还没睡？'][g.culprit]||'哗啦！面汤洒了！'
+     caption.textContent=['林学霸：这道题，叫半夜加餐？','张雷公：谁把我叫醒了？','王老六：又踩我床架！','李大爷：303，还没睡？'][g.culprit]||(g.delivery?g.reason:'哗啦！面汤洒了！')
      $('#app').append(caption)
      setTimeout(()=>{caption.remove();if(game===g)finish()},940)
      return
    }
+   const next=progress.entries[progress.entries.indexOf(active)+1]
+   const unlocked=won&&next&&!progress.available(next)
    const gain=progress.finish(active,g)
    const again=()=>mode==='mic'?mic():play()
-   dialog(won?'303 夜巡社   ·   第一夜通过':'303 夜巡社   ·   违纪通报',won?g.ending:'被发现了！',
-   (won?'<strong>'+'★'.repeat(g.stars)+'☆'.repeat(3-g.stars)+'　'+g.score+' 分</strong>\n个人积分 '+progress.total+'　'+(gain?'新纪录 +'+gain:'本夜最佳 '+active.best)+'\n'+(g.ally?'“你吃吧，我替你盯门。”':'面吃完了，没人发现你的夜宵。'):g.reason)+
-   '\n夜话册 '+collection.size+' / '+active.stories.length+'　　本夜遇见 '+g.memories.size+' 则\n用时 '+ms(g.time)+'　借声 '+g.covered+' 次　预警 '+g.warnings+' 次\n\n'+g.log.slice().reverse().join('\n'),[['重新开始',again],['主菜单',home]])
+   dialog(won?'303 夜巡社   ·   '+active.label+'通过':'303 夜巡社   ·   违纪通报',won?g.ending:'被发现了！',
+   (won?'<strong>'+'★'.repeat(g.stars)+'☆'.repeat(3-g.stars)+'　'+g.score+' 分</strong>'+(unlocked?'\n已解锁 · '+next.label+' '+next.title:'')+'\n个人积分 '+progress.total+'　'+(gain?'新纪录 +'+gain:'本夜最佳 '+active.best)+'\n'+active.result(g):g.reason)+
+   '\n夜话册 '+active.cards.size+' / '+active.stories.length+'　　本夜遇见 '+g.memories.size+' 则\n用时 '+ms(g.time)+'　借声 '+g.covered+' 次　预警 '+g.warnings+' 次\n\n'+g.log.slice().reverse().join('\n'),[...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
  }
  function begin(e,secondary=false){
    if(!game||paused||game.wait||game.done||game.move)return
@@ -297,7 +317,7 @@ function boot(T){
  mint.onclick=()=>{
    if(game&&!paused&&!game.done&&game.stage==='walk'){
      if(game.byMint)game.press(true)
-     else game.tip('窗台左边，是学长最爱的猫薄荷。')
+     else game.tip(game.delivery?'窗台左边有张字条。':'窗台左边，是学长最爱的猫薄荷。')
    }
  }
  target.onpointerdown=e=>begin(e)
@@ -342,8 +362,8 @@ function boot(T){
  }
  $('#help').onclick=()=>interrupt(true)
  $('#pause').onclick=pause
- $('#mic').onclick=()=>mic()
- start.onclick=()=>play()
+ $('#mic').onclick=()=>{active=progress.entries[0];mic()}
+ start.onclick=choose
  $('#full').hidden=!document.fullscreenEnabled
  $('#full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
  window.addEventListener('resize',()=>{resize();if(innerHeight>innerWidth)pause()})
@@ -365,7 +385,7 @@ function boot(T){
    const g=game,s=g.stage
    if(g.done)return
    collect()
-   let [speaker,title,button,hint,second]=stageText[s]
+   let [speaker,title,button,hint,second]=stageText[s]||[0,'','','']
    const travel=g.walkingStage||s==='stairs'||s==='climb'
    stick.hidden=!(travel&&mobile)
    $('#controls').classList.toggle('travel',travel&&mobile)
@@ -390,12 +410,21 @@ function boot(T){
    if(cool&&ready&&g.held)hint='松开，再轻点开吃'
    if(s==='lights'&&g.lightOff){button='藏好了';hint='脚步声越来越近…'}
    if(s==='friend'&&!g.food){button='等他睡着';hint='火腿肠给学长了，等他翻身吧'}
+   const task=g.deliveryUI?.()
+   if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
+   if(g.delivery&&s==='walk'){
+     title='到窗前小桌接单'
+     if(g.near)button='查看订单'
+     second=g.byMint&&!g.mint?'看便签':''
+     hint=second?'窗台左边压着一张字条':g.near?'选正门，还是走阳台？':'绕过红凳，到窗前小桌'
+   }
+   if(task){title=task.title;button=task.primary;second=task.secondary;hint=task.hint}
    const amount=({stairs:3,climb:3,tear:2,eat:5})[s]
    const portrait=$('#objective span')
    if(portrait.className!=='portrait p'+speaker)portrait.className='portrait p'+speaker
    set('#objective small',stories[speaker][0]+(speaker===0?'　/　心声':''))
    set('#objective h2',title)
-   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?'老六在望风':'学长吃饱了'))
+   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(g.delivery?((task?'订单 303 · '+(g.route==='door'?'正门':g.route==='basket'?'阳台':'待选路线'):'')||(g.taken?'外卖已到手':'订单 303 · 待取餐')):mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?'老六在望风':'学长吃饱了'))
    const warning=g.warn.findIndex(Boolean)
    const line=warning>=0?['林：塑料袋谁在拆？','张：谁喊我了？','王：别晃床啊…'][warning]+'  ·  停手 '+ms(150-g.quiet):''
    set('#toast',line|| (g.idle>=780?'肚子要叫了！':g.noticeTime?g.notice:''))
@@ -407,7 +436,14 @@ function boot(T){
      bar.style.width=g.alert[i]+'%'
      bar.style.background=g.warn[i]?'#ff795d':'#75deb2'
    })
-   $('#heat').hidden=!cool
+   $('#heat').classList.toggle('delivery',!!task)
+   $('#heat').classList.toggle('danger',!!task&&task.meter>.75&&s!=='signal')
+   $('#heat').hidden=!cool&&(!task||s==='route')
+   if(task){
+     set('#heat div',task.readout)
+     set('#heat small',s==='signal'?'借呼噜声掩护':task.meter>.75?'快松手！':'松手回落')
+     $('#heat meter').value=task.meter*100
+   }
    if(cool){
      set('#heat div',g.temp.toFixed(1)+'°C')
      set('#heat small','香味  '+Math.round(g.scent)+'%')
@@ -425,7 +461,7 @@ function boot(T){
      const duration=s==='cat'?g.catTime:s==='friend'?150:s==='lights'&&!g.ally?120:180
      label=ms(duration-g.age);fill=s==='calm'?g.progress:1-g.age/duration;pin=fill
      track='#395175';color='#67d4be'
-   }else if(g.held&&!cool){
+   }else if(g.held&&!cool&&!task){
      label='进行中 '+Math.floor(g.progress*100)+'%';pin=fill=g.progress;track='#395175'
    }else if(g.thunder){label='雷声掩护';track='#db9f3b';pin=(g.age-48)/150}
    else if(g.snoring)label='呼噜 '+ms(g.stop-g.beat)
@@ -460,7 +496,7 @@ function boot(T){
    }
    if(!renderer){
      target.hidden=mint.hidden=$('#cue').hidden=true
-     const image=({walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
+     const image=({route:'stairs',signal:'stairs',haul:'stairs',hall:'sweep',walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
      if(canvas.dataset.still!==image){
        canvas.dataset.still=image
        canvas.style.backgroundImage='url("'+(window.stills?.[image]||'src/stills/'+image+'.webp')+'")'
@@ -495,7 +531,7 @@ function boot(T){
      const off=x<4||x>96||y<10||y>85
      target.hidden=off
      target.style.left=x+'%';target.style.top=y+'%'
-     const note={walk:game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
+     const note={walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
      if(note||off){
        cue.hidden=false
        cue.textContent=off?'目标在画外 · 复位视角':note
@@ -545,6 +581,6 @@ function boot(T){
    canvas.classList.add('flat')
    draw(0)
  }
- start.disabled=false;set('#start span','开始潜行')
+ start.disabled=false;set('#start span','选择关卡')
  record();requestAnimationFrame(frame)
 }

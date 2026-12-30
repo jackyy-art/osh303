@@ -126,7 +126,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 pigment;
 layout(location=3) in vec2 motion;
 uniform mat4 cameraMatrix;
-uniform vec4 shift[48],pivot[48];
+uniform vec4 shift[54],pivot[54];
 uniform vec2 outline;
 out vec3 P,N,C;
 out float E;
@@ -247,7 +247,7 @@ void main(){
 }`
 function render(canvas,mesh,T){
  const stride=44
- const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(48*4),pivot:new Float32Array(48*4),event:new Float32Array(4)}
+ const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(54*4),pivot:new Float32Array(54*4),event:new Float32Array(4)}
  const attrs=['position','normal','pigment','motion']
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
  if(!gl)throw new Error('WebGL 2 不可用')

@@ -335,6 +335,54 @@ function dorm({mark,lock,recline,box:b,ball:o,rod:r,line,part,lit}){
  line([[-1.06,1.15,-2.49],[-1.25,1.68,-2.48],[-.8,2,-2.25]],.037,metal)
  cyl(-.8,1.92,-2.25,.32,.28,'ef9543',.12)
  part(18,()=>bulb(-.8,1.795,-2.25,.138))
+ // Night two. Local origins let the same sealed parcel travel in the sling
+ // or wait by the threshold, then follow the player back to the ladder.
+ part(48,()=>{
+   b(0,.24,0,.49,.48,.341,'e55030')
+   b(0,.476,0,.516,.066,.36,gold)
+   for(const z of [-.178,.178]){
+     b(0,.269,z,.234,.237,.014,cream)
+     b(0,.298,z*1.06,.16,.027,.012,red)
+     b(0,.245,z*1.06,.092,.023,.012,wood)
+   }
+   for(const x of [-.14,.14])b(x,.582,0,.043,.17,.048,cream)
+   b(0,.667,0,.321,.044,.048,cream)
+ })
+ part(49,()=>{
+   b(0,0,0,.77,.078,.55,'226e7a')
+   for(const side of [-1,1]){
+     b(side*.36,.114,0,.058,.21,.55,'43aba3')
+     for(let i=0;i<2;i++)b(0,.072+i*.107,side*.254,.729,.065,.043,'71dbbf')
+     for(let i=-2;i<=2;i++)b(i*.141,.134,side*.254,.032,.202,.032,'2b8d83')
+     r([side*.35,.196,0],[0,.806,0],.03,cream,.029,6)
+   }
+   b(0,.787,0,.139,.119,.117,red)
+ })
+ part(50,()=>{
+   // A low cutaway threshold keeps the player visible from the courtyard.
+   b(0,.044,3.51,2.26,.095,.84,'56677b')
+   b(0,.105,3.21,2.11,.044,.09,edge)
+   for(const side of [-1,1]){
+     b(side*1.046,.539,3.532,.131,1.018,.19,'28606a')
+     b(side*1.046,1.05,3.532,.167,.068,.212,trim)
+   }
+   b(-1.045,1.154,3.53,.389,.172,.312,ink)
+   b(-1.045,1.256,3.53,.284,.041,.24,trim)
+ })
+ part(51,()=>lit(1.6,()=>{
+   b(0,0,0,.305,.196,.268,'ff982a')
+   b(0,.124,0,.205,.072,.168,'fff5a5')
+ }))
+ part(52,()=>{
+   // Phone on the empty counter, with three pips for the knock code.
+   b(0,1.124,-2,.37,.065,.608,ink)
+   lit(.85,()=>{
+     b(0,1.161,-2,.316,.014,.531,'4faac4')
+     for(let i=-1;i<=1;i++)b(i*.085,1.178,-1.971,.046,.014,.083,cream)
+     b(0,1.176,-2.15,.222,.012,.067,'ffcc48')
+   })
+ })
+ part(53,()=>r([0,0,0],[0,-1,0],.035,cream,.035,6))
  // Noodle bowl and toppings.
  part(12,()=>{
    cyl(0,1.325,-2.014,.29,.48,'ea4329',.397,32)

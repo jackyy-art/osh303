@@ -35,6 +35,9 @@ function pose(data,g,t){
  const hide=i=>move(i,0,0,0,0)
  const sin=Math.sin
  for(let i=0;i<48;i++)move(i)
+ // Clear the extra delivery joints on every frame, including title and
+ // chapter changes. Original 48-joint data may still be used for night one.
+ for(let i=48;i<data.shift.length/4;i++)hide(i)
  const blink=1-.96*Math.pow(Math.max(0,Math.cos(t*1.9)),128)
  const lean=g?.blow>0?.24:g?.held?.18:g?.walking?.105:.042*sin(t*2)
  move(45,blink,lean,g?.snoring?.032*sin(g.beat*.088):0)
@@ -117,6 +120,33 @@ function pose(data,g,t){
  if(!g?.ally)hide(39)
  if(s!=='cat')hide(40)
  else pivot(40,.45,1.93,0,sin(t*(g.pounce?12:4))*.48)
+ if(g?.delivery){
+   for(const id of [12,13,14,15,16,30])hide(id)
+   move(52)
+   if(!guard){
+     move(50)
+     const lamp=Math.max(0,Math.min(1,g.lamp||0))
+     move(51,-1.045,1.386,3.53,.44+.94*lamp)
+   }
+   if(s==='hall'){
+     move(47,0)
+     for(let i=9;i<=11;i++)move(i,-1.28,g.held?-.1:0,.04)
+   }
+   if(g.taken){
+     if(s==='return'){
+       const cos=Math.cos(g.facing),sn=sin(g.facing)
+       move(48,g.x+.42*cos,.372+.05*sin(g.stride),g.z-.42*sn,.79)
+     }
+   }else if(g.route==='door'){
+     move(48,0,.102,3.506)
+   }else if(g.route==='basket'){
+     const y=1.606+1.124*(g.lift||0)
+     move(17,1.3)
+     move(49,.192,y,-2.617)
+     move(53,.192,3.96,-2.617,3.96-y-.81)
+     if(s==='haul')move(48,.192,y+.044,-2.617)
+   }
+ }
  if(!guard){hide(28);hide(29);hide(33);hide(34)}
  else {
    pivot(29,.0,1.1,0,.046*sin(t*6))
