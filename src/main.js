@@ -62,6 +62,7 @@ function boot(T){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const ms=n=>(Math.max(0,n)/60).toFixed(1)+' 秒'
  const set=(sel,val)=>{const el=$(sel);if(el.textContent!==val)el.textContent=val}
+ const lookout=new Lookout($('#lookout'))
  const start=$('#start')
  function activateAudio(){snd.start()}
  window.addEventListener('pointerdown',activateAudio,{capture:true})
@@ -94,7 +95,7 @@ function boot(T){
      if(!progress.unlock(active,id))continue
      tally();snd.play('story',null,.16)
      flashUntil=game.time+150
-     $('#souvenir').innerHTML='<span class="portrait p'+id+'"></span>夜话入册　'+active.stories[id][1]
+     $('#souvenir').innerHTML='<span class="portrait p'+(active.portraits?.[id]??id)+'"></span>夜话入册　'+active.stories[id][1]
    }
    $('#souvenir').hidden=game.time>=flashUntil||game.done
  }
@@ -105,7 +106,7 @@ function boot(T){
    if(wasMic){++token;snd.stopMic();mode='manual'}
    const cards=chapter.stories.map(([name,title,clue,story],i)=>{
      const found=chapter.cards.has(i)
-     return '<article class="'+(found?'found':'locked')+'"><button class="portrait p'+i+'" aria-label="查看'+name+'的夜话" data-card="'+i+'" '+(found?'':'disabled')+'></button><div><small>'+name+'</small><h3>'+(found?title:'未收录')+'</h3>'+ (found?story:clue)+'</div></article>'
+     return '<article class="'+(found?'found':'locked')+'"><button class="portrait p'+(chapter.portraits?.[i]??i)+'" aria-label="查看'+name+'的夜话" data-card="'+i+'" '+(found?'':'disabled')+'></button><div><small>'+name+'</small><h3>'+(found?title:'未收录')+'</h3>'+ (found?story:clue)+'</div></article>'
    }).join('')
    const back=[[playing?'继续潜行':'合上册子',resume]]
    if(wasMic)back.push(['重新开麦',()=>mic(true)])
@@ -120,7 +121,7 @@ function boot(T){
      button.onclick=()=>{
        snd.play('page');const id=Number(button.dataset.card)
        const [name,title,,story]=chapter.stories[id]
-       dialog('303 夜话册　/　'+name,title,'<div class="spread"><span class="portrait p'+id+'"></span><p>'+story+'</p></div>',[['翻回夜话册',()=>album(wasMic,chapter)]])
+       dialog('303 夜话册　/　'+name,title,'<div class="spread"><span class="portrait p'+(chapter.portraits?.[id]??id)+'"></span><p>'+story+'</p></div>',[['翻回夜话册',()=>album(wasMic,chapter)]])
      }
    }
  }
@@ -136,7 +137,7 @@ function boot(T){
  const surface=$('#app')
  const center=()=>{const [a,b]=fingers.values();return b?[(a.x+b.x)/2,(a.y+b.y)/2,Math.hypot(a.x-b.x,a.y-b.y)]:[a.x,a.y,0]}
  surface.addEventListener('pointerdown',e=>{
-   if(!renderer||!game||paused||e.target.closest('button,#stick,#shade,header')||fingers.size>=2)return
+   if(!renderer||!game||paused||e.target.closest('button,#lookout,#stick,#shade,header')||fingers.size>=2)return
    surface.setPointerCapture(e.pointerId)
    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  })
@@ -188,7 +189,7 @@ function boot(T){
    const x=jx+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')
    const z=jz+down('KeyS','ArrowDown')-down('KeyW','ArrowUp')
    const soft=down('ShiftLeft','ShiftRight')||finger!==null&&Math.hypot(x,z)<.75
-   const yaw=game.walkingStage&&renderer?cam?.[3]||0:0
+   const yaw=game.walkingStage&&renderer?(game.delivery&&Math.abs(orbit.yaw)<.005?0:cam?.[3]||0):0
    game.steer(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),soft)
  }
  function clear(){
@@ -251,7 +252,7 @@ function boot(T){
    clear()
    if(!mic)snd.stopMic()
    mode=mic?'mic':'manual'
-   resetView();snd.start();game=active.create();set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
+   resetView();snd.start();game=active.create();cam=null;lookout.full=false;$('#hud').classList.toggle('nightTwo',!!game.delivery);set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
      if(id==='win'||id==='oops')snd.setScene('end')
      snd.play(id,game,id==='signalOK'?.19:0)
      if(id==='warn'&&game.warn.some(Boolean))snd.play('turn',game,.1)
@@ -330,7 +331,13 @@ function boot(T){
      pointer=e.pointerId;origin=e.clientY
      e.currentTarget.setPointerCapture(pointer)
    }
+   const reading=game.delivery&&!game.ordered
    game.press(secondary)
+   if(reading&&game.ordered){
+     const reply=mode=>()=>{game.reply(mode);resume()}
+     dialog('02:17   /   尾号 303','骑手发来消息','<div class="message">我在楼下了。走廊尽头放餐，还是老地方挂篮？<br>看见宿管了，回我个消息。</div>先回一句，出门后仍能换路。',[
+       ['请别出声',reply('quiet')],['帮扶吊篮',reply('basket')],['先保温',reply('wait')]])
+   }
  }
  function end(e,cancel=false){
    if(e&&e.pointerId!==pointer)return
@@ -414,11 +421,11 @@ function boot(T){
    if(g.done)return
    snd.update(g);collect()
    let [speaker,title,button,hint,second]=stageText[s]||[0,'','','']
-   const travel=g.walkingStage||s==='stairs'||s==='climb'
+   const travel=s==='haul'||g.walkingStage||s==='stairs'||s==='climb'
    stick.hidden=!(travel&&mobile)
    $('#controls').classList.toggle('travel',travel&&mobile)
    $('#controls').classList.toggle('moving',travel)
-   if(g.walkingStage){
+   if(g.walkingStage&&!g.delivery){
      if(!g.near)button=g.soft?'潜行中':mobile?'轻推潜行':'Shift 潜行'
      hint=g.near?(s==='walk'?'红烧牛肉面，还没过期！':'终于摸到床梯了'):(mobile?'摇杆':'WASD / 方向键')+' · '+(s==='walk'?'窗前的红凳有点碍事':'床梯旁有双拖鞋')
      if(g.walking&&!g.near)hint=g.soft?'地毯上几乎没有声音':'脚步声有点重…'
@@ -440,11 +447,13 @@ function boot(T){
    if(s==='friend'&&!g.food){button='等他睡着';hint='火腿肠给学长了，等他翻身吧'}
    const task=g.deliveryUI?.()
    if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
-   if(g.delivery&&s==='walk'){
-     title='到窗前小桌接单'
-     if(g.near)button='查看订单'
-     second=g.byMint&&!g.mint?'看便签':''
-     hint=second?'窗台左边压着一张字条':g.near?'选正门，还是走阳台？':'绕过红凳，到窗前小桌'
+   $('#lookout').hidden=$('#kit').hidden=!g.delivery
+   if(g.delivery){
+     $('#hud').classList.toggle('touch',mobile)
+     lookout.draw(g,!renderer)
+     const gear=g.items.names
+     set('#kit',(gear.length?'随身 · '+gear.join(' / '):'靠近物件 · E 互动')+(g.ally?'　老六望风':''))
+     if(s==='stairs')hint=g.ladder===0?'骑手：到了！下床看桌上的手机。'+(mobile?'向下推摇杆':'按 S 下梯'):hint
    }
    if(task){title=task.title;button=task.primary;second=task.secondary;hint=task.hint}
    const amount=({stairs:3,climb:3,tear:2,eat:5})[s]
@@ -452,11 +461,11 @@ function boot(T){
    if(portrait.className!=='portrait p'+speaker)portrait.className='portrait p'+speaker
    set('#objective small',stories[speaker][0]+(speaker===0?'　/　心声':''))
    set('#objective h2',title)
-   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(g.delivery?((task?'订单 303 · '+(g.route==='door'?'正门':g.route==='basket'?'阳台':'待选路线'):'')||(g.taken?'外卖已到手':'订单 303 · 待取餐')):mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?'老六在望风':'学长吃饱了'))
+   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(g.delivery?(g.taken?'完好 '+Math.round(g.integrity)+'% · 温热 '+g.warmth+'%':g.ordered?'订单 303 · '+({hall:'走廊',balcony:'阳台',dorm:'寝室'}[g.region]||'取餐中'):'订单 303 · 待查看'):mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?'老六在望风':'学长吃饱了'))
    const warning=g.warn.findIndex(Boolean)
    const line=warning>=0?['林：塑料袋谁在拆？','张：谁喊我了？','王：别晃床啊…'][warning]+'  ·  停手 '+ms(150-g.quiet):''
    set('#toast',line|| (g.idle>=780?'肚子要叫了！':g.noticeTime?g.notice:''))
-   set('#clock span','02:'+String(Math.floor(g.time/3600)).padStart(2,'0'))
+   set('#clock span','02:'+String((Math.floor(g.time/3600)+(g.delivery?17:0))%60).padStart(2,'0'))
    bars.forEach((bar,i)=>{
      const person=bar.parentElement.parentElement
      person.classList.toggle('alert',g.warn[i])
@@ -466,11 +475,11 @@ function boot(T){
    })
    $('#heat').classList.toggle('delivery',!!task)
    $('#heat').classList.toggle('danger',!!task&&task.meter>.75&&s!=='signal')
-   $('#heat').hidden=!cool&&(!task||s==='route')
+   $('#heat').hidden=!cool&&(!task||!task.readout)
    if(task){
      set('#heat div',task.readout)
-     set('#heat small',s==='signal'?'借呼噜声掩护':task.meter>.75?'快松手！':'松手回落')
-     $('#heat meter').value=task.meter*100
+     set('#heat small',task.detail||'')
+     $('#heat meter').value=(task.meter||0)*100
    }
    if(cool){
      set('#heat div',g.temp.toFixed(1)+'°C')
@@ -502,29 +511,30 @@ function boot(T){
    set('#hint',hint)
    set('#action span',button)
    alt.hidden=!second;if(second)set('#alt',second+(mobile?'':'   E'))
-   action.hidden=mobile&&g.byMint&&!g.mint&&!g.near
+   action.hidden=!g.delivery&&mobile&&g.byMint&&!g.mint&&!g.near
    action.classList.toggle('down',g.held)
-   const block=g.walkingStage&&!g.near||g.wait>0||g.move>0||s==='sweep'||s==='lights'&&g.lightOff||s==='friend'&&!g.food
+   const block=g.walkingStage&&!g.near&&!g.delivery||g.wait>0||g.move>0||s==='sweep'||s==='lights'&&g.lightOff||s==='friend'&&!g.food
    action.style.opacity=block?.73:1
  }
  function draw(dt){
    let s=game?.stage||'title'
    if(game?.done)s=game.lastStage||'sweep'
-   const goal=viewFor(s,ratio())
-   if(game){goal[3]+=orbit.yaw;goal[4]+=orbit.pitch}
+   const goal=viewFor(s,ratio(),game)
+   if(game){goal[3]+=orbit.yaw;goal[4]=Math.min(1.55,goal[4]+orbit.pitch)}
    if(s==='title'&&!reduced)goal[3]+=Math.sin(t*.34)*.022
    if(!cam||reduced||s==='title')cam=goal
    else cam=cam.map((x,i)=>x+(goal[i]-x)*(1-Math.exp(-dt*(s==='tear'?4.8:9))))
    const dot=$('#dot')
-   dot.hidden=!game?.walkingStage||!!renderer
+   dot.hidden=game?.delivery||!game?.walkingStage||!!renderer
    if(!dot.hidden){
      dot.style.left=50+game.x*6+'%'
      dot.style.top=46+game.z*9+'%'
      dot.style.transform='rotate('+(Math.PI-game.facing)+'rad)'
    }
    if(!renderer){
+     $('#ripple').hidden=true
      target.hidden=mint.hidden=$('#cue').hidden=true
-     const image=({route:'stairs',signal:'stairs',haul:'stairs',hall:'sweep',walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
+     const image=game?.delivery?'delivery':({route:'stairs',signal:'stairs',haul:'stairs',hall:'sweep',walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
      if(canvas.dataset.still!==image){
        canvas.dataset.still=image
        canvas.style.backgroundImage='url("'+(window.stills?.[image]||'src/stills/'+image+'.webp')+'")'
@@ -537,14 +547,22 @@ function boot(T){
    pose(d,game,t)
    if(cam[3]<-.24)d.shift[41*4+3]=0
    renderer.draw()
-   mint.hidden=s!=='walk'||game.mint||game.done
+   const ripple=$('#ripple'),foot=game?.foot
+   ripple.hidden=!foot||game.time-foot.at>24||game.done
+   if(!ripple.hidden){
+     const [x,y]=E.project(d.cameraMatrix,foot.x,.035,foot.z)
+     const pct=(game.time-foot.at)/24
+     ripple.style.cssText='left:'+x+'%;top:'+y+'%;opacity:'+(1-pct)+';width:'+((foot.soft?2:4.4)*(.3+pct)*orbit.scale)+'vw;border-color:'+(foot.soft?'#86f7d9':game.world.light?'#ff7659':'#ffcc65')
+   }
+   mint.hidden=game?.delivery||s!=='walk'||game.mint||game.done
    if(!mint.hidden){
      const [x,y]=E.project(d.cameraMatrix,-1.29,2.25,-2.946)
      mint.hidden=x<10||x>93||y<14||y>75
      mint.style.left=x+'%';mint.style.top=y+'%'
      mint.classList.toggle('near',game.byMint)
    }
-   const point=game&&({
+   const routeUI=game?.deliveryUI?.()
+   const point=routeUI?routeUI.point:game&&({
      window:[0,2.78,-3],walk:[0,1.45,-1.85],return:[2.1,.55,2.45],stairs:[2.12,[1.64,1.02,.41][game.count],2.49],
      tear:[-.58-game.count*.15,1.15,-1.85],
      water:[1.28,1.56,-2.03],climb:[2.12,.41,2.49],
@@ -559,7 +577,7 @@ function boot(T){
      const off=x<4||x>96||y<10||y>85
      target.hidden=off
      target.style.left=x+'%';target.style.top=y+'%'
-     const note={walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
+     const note=routeUI?routeUI.pointLabel:{walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
      if(note||off){
        cue.hidden=false
        cue.textContent=off?'目标在画外 · 复位视角':note

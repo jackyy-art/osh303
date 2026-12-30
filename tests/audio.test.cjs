@@ -35,3 +35,10 @@ test('Audio catalog is complete and independently decodable assets are present',
    assert.ok(bank.includes(m[1]+'.wav'),m[1])
  }
 })
+test('Continuous walking changes ambient beds on both sides of the dorm',()=>{
+ const {s,loops}=mix(),g=new Delivery()
+ g.goto('walk');s.setScene('delivery')
+ for(const [z,id] of [[0,'dorm'],[4,'hall'],[-4,'balcony'],[0,'dorm']]){
+   g.z=z;s.update(g);assert.equal(loops.room,id)
+ }
+})

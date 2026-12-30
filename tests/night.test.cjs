@@ -101,14 +101,46 @@ test('scene data, poses and camera have finite coordinates',()=>{
  const m=E.build(require('../src/dorm'))
  assert.ok(m.vertices.every(Number.isFinite))
  assert.ok(m.indices.every(i=>i<m.vertices.length/11))
- assert.ok(m.indices.length/3 <60000)
+ assert.ok(m.indices.length/3 <110000)
  for(const stage of ['title','stairs','tear','water','window','cool','calm','cat','eat','friend','crush','climb','lights','sweep']){
    const g=new Night(()=>.6);g.goto(stage)
-   const d={pivot:new Float32Array(192),shift:new Float32Array(192),event:new Float32Array(4)}
+   const d={pivot:new Float32Array(74*4),shift:new Float32Array(74*4),event:new Float32Array(4)}
    pose(d,stage==='title'?null:g,1)
    assert.ok(Object.values(d).every(a=>a.every(Number.isFinite)))
    for(const ratio of [1.33,1.78,2.18])assert.ok(E.camera(viewFor(stage,ratio),ratio).every(Number.isFinite))
  }
+})
+test('delivery rig tracks the flashlight, door, rope and chapter reset',()=>{
+ const E=require('../src/engine'),{pose,viewFor}=require('../src/pose')
+ const g=new (require('../src/delivery'))(()=>.6)
+ const d={pivot:new Float32Array(74*4),shift:new Float32Array(74*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4)}
+ g.world.door=1
+ g.world.visitor=.82
+ g.swing=.59;g.haulFrames=230;g.route='basket'
+ for(const stage of ['stairs','walk','signal','haul','return','climb','lights','sweep']){
+   g.stage=stage
+   pose(d,g,3)
+   assert.ok(Object.values(d).every(v=>v.every(Number.isFinite)))
+   assert.equal(d.sight[3],1)
+   assert.ok(d.shift[53*4+3]>0)
+   assert.ok(d.shift[68*4+1]>1.4)
+   if(stage==='haul'){
+     assert.ok(Math.abs(d.shift[49*4]-g.swing)<.001)
+     assert.equal(d.shift[48*4+3],1)
+     assert.ok(Math.abs(d.patrol[0]-g.world.guard.x)<.001)
+   }
+   for(const aspect of [1.33,1.78,2.18]){
+     const view=E.camera(viewFor(stage,aspect,g),aspect)
+     for(const x of [-5.5,5.5])for(const z of [-5.05,5.65]){
+       const [left,top]=E.project(view,x,0,z)
+       assert.ok(left>0&&left<100&&top>0&&top<100)
+     }
+   }
+ }
+ pose(d,null,0)
+ assert.equal(d.sight[0],0)
+ assert.equal(d.shift[55*4+3],0)
+ assert.equal(d.shift[54*4+3],1)
 })
 test('HTTP handler only serves game files and blocks traversal',async()=>{
  const {serve}=await import('../tools/server.mjs')

@@ -1,4 +1,5 @@
-function viewFor(stage,ratio){
+function viewFor(stage,ratio,g){
+ if(g?.delivery)return [0,1.11,.26,-.082,.918,Math.max(15.25,18.49/ratio),0,.057]
  if(stage==='title')return [0,1.94,.04,.263,.46,Math.max(10.32,17.8/ratio),.327,.01]
  return [0,1.26,.56,-.08,.68,Math.max(10.1,12.65/ratio),0,.12]
 }
@@ -34,10 +35,15 @@ function pose(data,g,t){
  const pivot=(i,x,y,z,a)=>data.pivot.set([x,y,z,a],i*4)
  const hide=i=>move(i,0,0,0,0)
  const sin=Math.sin
+ data.pivot.fill(0)
+ data.patrol?.fill(0)
+ data.sight?.fill(0)
  for(let i=0;i<48;i++)move(i)
  // Clear the extra delivery joints on every frame, including title and
  // chapter changes. Original 48-joint data may still be used for night one.
  for(let i=48;i<data.shift.length/4;i++)hide(i)
+ if(data.shift.length>54*4)move(54)
+ if(data.shift.length>69*4)move(69,0,0,g?.delivery?-2.7:0)
  const blink=1-.96*Math.pow(Math.max(0,Math.cos(t*1.9)),128)
  const lean=g?.blow>0?.24:g?.held?.18:g?.walking?.105:.042*sin(t*2)
  move(45,blink,lean,g?.snoring?.032*sin(g.beat*.088):0)
@@ -45,7 +51,7 @@ function pose(data,g,t){
  const a=guard?Math.min(1,g.age/(s==='lights'?(g.ally?180:120):180)):0
  data.event.set([g?.lightOff?.06:1,g?.truck>0?.74:0,guard?(s==='lights'?-4+4*a:4*a):g?.truck>0?4-g.truck/26:0,s==='sweep'?1.25:0])
  for(let i=0;i<3;i++){
-   let awake=g&&(g.warn[i]||g.culprit===i||s==='friend'&&i===2||s==='calm'&&i===1)
+   let awake=g&&(g.warn[i]||g.items?.reaction===i||g.culprit===i||s==='friend'&&i===2||s==='calm'&&i===1)
    const breath=i===1&&g?(g.snoring?.076:.023)*sin(g.beat*.039):.027*sin(t*2.1+i)
    const twitch=g?.rustle===i&&g.rustleTicks?Math.sin(Math.PI*g.rustleTicks/38)**2:0
    move(i+1,0,awake?.142+.039*sin((7+i)*t):breath*.61+.061*twitch)
@@ -109,7 +115,7 @@ function pose(data,g,t){
    pivot(35,.052,1.586,-1.92,0);move(35,0,0,0,g.progress)
  }else hide(35)
   for(let i=0;i<3;i++){
-   const awake=g&&(g.warn[i]||g.culprit===i||i===2&&s==='friend'||i===1&&s==='calm')
+   const awake=g&&(g.warn[i]||g.items?.reaction===i||g.culprit===i||i===2&&s==='friend'||i===1&&s==='calm')
    if(!awake)hide(42+i)
    if(!awake)hide(36+i)
    else {
@@ -120,38 +126,89 @@ function pose(data,g,t){
  if(!g?.ally)hide(39)
  if(s!=='cat')hide(40)
  else pivot(40,.45,1.93,0,sin(t*(g.pounce?12:4))*.48)
- if(g?.delivery){
-   for(const id of [12,13,14,15,16,30])hide(id)
-   move(52)
-   if(!guard){
-     move(50)
-     const lamp=Math.max(0,Math.min(1,g.lamp||0))
-     move(51,-1.045,1.386,3.53,.44+.94*lamp)
-   }
-   if(s==='hall'){
-     move(47,0)
-     for(let i=9;i<=11;i++)move(i,-1.28,g.held?-.1:0,.04)
-   }
-   if(g.taken){
-     if(s==='return'){
-       const cos=Math.cos(g.facing),sn=sin(g.facing)
-       move(48,g.x+.42*cos,.372+.05*sin(g.stride),g.z-.42*sn,.79)
-     }
-   }else if(g.route==='door'){
-     move(48,0,.102,3.506)
-   }else if(g.route==='basket'){
-     const y=1.606+1.124*(g.lift||0)
-     move(17,1.3)
-     move(49,.192,y,-2.617)
-     move(53,.192,3.96,-2.617,3.96-y-.81)
-     if(s==='haul')move(48,.192,y+.044,-2.617)
-   }
- }
  if(!guard){hide(28);hide(29);hide(33);hide(34)}
  else {
    pivot(29,.0,1.1,0,.046*sin(t*6))
    move(29,data.event[2],.054*Math.abs(sin(t*9)))
    for(let i=33;i<=34;i++)move(i,data.event[2]+.125*sin(t*9+i*Math.PI),.11*Math.max(0,sin(t*9+i*Math.PI+1.57)))
  }
+ if(g?.delivery){
+   hide(28)
+   for(const id of [12,13,14,15,16,17,30,54])hide(id)
+   for(const id of [50,52,55,56])move(id)
+   const world=g.world||{},light=world.light||0
+   // The closing inspection has its own clock after free movement stops.
+   const h=guard&&world.guard?{...world.guard,x:s==='lights'?world.guard.x*(1-a):4.3*a,
+     angle:Math.PI+(s==='sweep'?1.47*sin(a*4.12):.54),state:'inspect'}:world.guard
+   const has=k=>g.items?.has?.(k)
+   for(const [i,k] of ['towel','clip','snack','ear','quilt','strap','fan','tissue'].entries()){
+     if(!has(k))move(60+i)
+   }
+   move(66)
+   move(72,world.kicked?.44:0,0,world.kicked?.34:0)
+   move(73)
+   pivot(73,-1.4,.517,1.371,has('fan')?t*11:0)
+   if(!g.sock)move(58)
+   if(world.visitor>0)move(57,0,-.09*(1-world.visitor),-.85*(1-world.visitor))
+   move(51,-1.045,1.386,3.53,.39+.93*light)
+   move(68,h?.angle||0,1.49*(world.door||0))
+   if(h){
+     const yaw=h.angle
+     data.patrol?.set([h.x,h.z,sin(yaw),Math.cos(yaw)])
+     data.sight?.set([h.range,Math.cos(h.half),light,world.door])
+     const stride=(h.state==='patrol'||h.state==='inspect')?sin((guard?g.age:world.clock||0)*.153):0
+     move(29,h.x,.045*Math.abs(stride),h.z-4.24)
+     pivot(29,0,1.1,4.24,(h.state==='listen'?.088:.025)*sin(4*t))
+     for(const i of [33,34]){
+       const step=(i===33?1:-1)*stride
+       move(i,h.x,.103*Math.max(0,step),h.z-4.24+.194*step)
+     }
+   }
+   if(g.items&&Number.isFinite(g.items.catX)&&Number.isFinite(g.items.catZ)){
+     for(const id of [19,27,40,46]){
+       pivot(id,.21,1.54,-2.692,id===40?.19*sin(4*t):0)
+       move(id,g.items.catX-.21,-1.46+.025*Math.abs(sin(5*t)),g.items.catZ+2.692,.82)
+     }
+   }
+   // Lowering the shoulder while hiding and raising it to work the rope
+   // keep the avatar rooted to the same collision position throughout.
+   const floor=!guard&&s!=='stairs'&&s!=='climb'
+   if(floor){
+     const face=s==='signal'||s==='haul'?Math.PI:g.facing
+     move(47,face)
+     const crouch=world.hidden?.22:g.soft?.1:g.peek>0?.14:0
+     const walk=g.walking?sin(g.stride):0
+     const tug=s==='haul'&&g.held
+     const reach=tug?.7+.38*sin(t*11):s==='signal'&&g.held?.9:g.protect?.46:0
+     move(70,reach+walk*.48)
+     move(71,g.taken?g.protect?.58:.12:reach-walk*.48)
+     for(let i=9;i<=11;i++){
+       const step=i===10?walk:-walk
+       move(i,g.x-1.28,i===9?.046*Math.abs(walk)-crouch+(tug?.064*sin(t*11):0):.158*Math.max(0,step)-crouch*.42,g.z-2.52)
+       if(i!==9)pivot(i,1.28,.68,0,.24*step)
+     }
+     if(g.taken){
+       const dx=.42,dz=g.protect?.405:.318
+       pivot(48,0,.66,0,(g.balance||0)*sin(t*7)*.46)
+       move(48,g.x+dx*Math.cos(face)+dz*sin(face),.29-crouch+(g.protect?.193:.035*walk),g.z-dx*sin(face)+dz*Math.cos(face),.78)
+     }
+   }
+   if(!g.taken&&g.route!=='basket')move(48,4.9,.149,4.8)
+   const y=.095+1.197*Math.min(1,g.lift||0),x=g.swing||0
+   const drop=2.78-y-.806
+   const length=Math.hypot(x,drop)
+   const tilt=Math.atan2(x,drop)
+   move(49,x,y,-4.9)
+   pivot(49,0,.806,0,tilt*.37)
+   move(53,0,2.78,-4.9,length)
+   pivot(53,0,0,0,tilt)
+   pivot(59,-.648,.872,-5.036,(g.lift||0)*Math.PI*7)
+   move(59)
+   if(!g.taken&&g.route==='basket'&&s==='haul'){
+     move(48,x,y+.044,-4.9)
+     pivot(48,0,.762,0,tilt*.37)
+   }
+ }
+
 }
 if(typeof module!=='undefined')module.exports={pose,viewFor,Orbit}

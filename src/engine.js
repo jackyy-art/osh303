@@ -126,14 +126,15 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 pigment;
 layout(location=3) in vec2 motion;
 uniform mat4 cameraMatrix;
-uniform vec4 shift[54],pivot[54];
+uniform vec4 shift[74],pivot[74];
 uniform vec2 outline;
 out vec3 P,N,C;
 out float E;
 void main(){
  int id=int(motion.x);
  bool eyelid=id>=42 && id<=44;
- int parent=eyelid?id-41:id;
+ bool arm=id==70||id==71;
+ int parent=arm?9:(eyelid?id-41:id);
  vec4 a=shift[parent], b=pivot[parent];
  if(eyelid)a.w=shift[id].w;
  vec3 p=position-b.xyz;
@@ -144,7 +145,13 @@ void main(){
    float eyeY=id==8?3.36:id==9?1.473:1.794;
    p.y=eyeY-b.y+(p.y+b.y-eyeY)*shift[45].x;
  }
- if(id==9 && position.z>2.80 && abs(position.x-1.28)>.19){
+ if(arm){
+   float angle=shift[id].x;
+   mat2 pull=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
+   vec2 joint=vec2(1.06,2.52)-b.yz;
+   p.yz=joint+pull*(p.yz-joint);
+ }
+ if((id==9||arm) && position.z>2.80 && abs(position.x-1.28)>.19){
    p.y+=shift[47].y*(position.x>1.28?1.:-1.);
  }
  if(id==9||id==8){
@@ -159,19 +166,33 @@ void main(){
    p.z+=shift[45].z;
  P=rot*p*a.w+b.xyz+a.xyz;
  N=rot*normal;
- if(id>=9 && id<=11){
+ if((id>=9 && id<=11)||arm){
    float yaw=shift[47].x;
    vec2 center=vec2(1.28,2.52)+a.xz;
    mat2 turn=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
    P.xz=center+turn*(P.xz-center);
    N.xz=turn*N.xz;
  }
+ if(id==29||id==33||id==34){
+   float yaw=shift[68].x;
+   mat2 turn=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
+   vec2 center=vec2(0.,4.24)+shift[29].xz;
+   P.xz=center+turn*(P.xz-center);
+   N.xz=turn*N.xz;
+ }
+ if(id==56){
+   float angle=shift[68].y;
+   mat2 swing=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
+   vec2 hinge=vec2(-.925,3.541);
+   P.xz=hinge+swing*(P.xz-hinge);
+   N.xz=swing*N.xz;
+ }
  C=pigment; E=motion.y==3.?.34:max(0.,motion.y);
  gl_Position=a.w==0.?vec4(0.,0.,2.,1.):cameraMatrix*vec4(P,1.);
  if(outline.x>0. && motion.y==3.)gl_Position=vec4(0.,0.,2.,1.);
  else if(outline.x>0. && a.w>0.){
    vec2 dir=(cameraMatrix*vec4(N,0.)).xy;
-   float weight=(id==0||id==28||id==41||id>=20&&id<=26)?.55:1.;
+   float weight=(id==0||id==28||id==41||id==54||id==55||id>=20&&id<=26)?.55:1.;
    gl_Position.xy+=dir/max(.16,length(dir))*outline*weight*gl_Position.w;
    gl_Position.z+=.000047*gl_Position.w;
  }
@@ -179,7 +200,14 @@ void main(){
 const fragment=`precision highp float;
 in vec3 P,N,C;
 in float E;
-uniform vec4 event;
+uniform vec4 event,patrol,sight;
+bool cover(vec2 origin,vec2 delta,float x){
+ vec2 offset=vec2(x,4.42)-origin;
+ vec2 inv=1./mix(delta,vec2(.00001),lessThan(abs(delta),vec2(.00001)));
+ vec2 a=(offset-vec2(.55,.29))*inv,b=(offset+vec2(.55,.29))*inv;
+ vec2 nearT=min(a,b),farT=max(a,b);
+ return max(0.,max(nearT.x,nearT.y))<=min(1.,min(farT.x,farT.y));
+}
 uniform vec2 outline;
 out vec4 frag;
 float sq(float x){return x*x;}
@@ -201,6 +229,22 @@ void main(){
  light+=lamp(vec3(3.52,1.31,-1.69),n,vec3(.18,.78,1.),1.);
  light+=event.y*vec3(.9,.43,.15)*exp(-sq((P.x-event.z)*.81));
  light+=event.w*vec3(.56,.77,.98)*exp(-sq((P.x-event.z)*1.14));
+ float beam=0.;
+ if(sight.x>0.){
+   light+=lamp(vec3(-1.04,1.76,3.74),n,vec3(2.1,1.25,.46)*sight.z,2.45);
+   light+=lamp(vec3(.16,2.55,-5.01),n,vec3(.25,.57,.88),1.88);
+   if(P.z>=2.25){
+     vec2 d=P.xz-patrol.xy;
+     float dist=max(.001,length(d)),facing=dot(d/dist,patrol.zw);
+     bool through=P.z>=3.5||(sight.w>=.75&&abs(patrol.x+d.x*(3.5-patrol.y)/d.y)<=.8);
+     if(through&&dist<sight.x&&!cover(patrol.xy,d,-2.4)&&!cover(patrol.xy,d,2.35)){
+       float edge=smoothstep(sight.y-.015,sight.y+.012,facing);
+       beam=max(edge,1.-smoothstep(.47,.51,dist))*(1.-smoothstep(sight.x-.14,sight.x,dist));
+       beam*=1.-smoothstep(1.15,1.67,P.y);
+       light+=vec3(1.3,1.09,.53)*beam;
+     }
+   }
+ }
  float ao=1.;
  if(P.y<.09 && P.y>-.07){
    ao*=.97-.34*smoothstep(1.76,2.58,abs(P.x))-.18*smoothstep(1.6,2.78,-P.z);
@@ -243,11 +287,12 @@ void main(){
  result+=smoothstep(.959,.975,dot(n,normalize(vec3(.38,.88,.25))))*vec3(.22,.185,.135);
  result=mix(result,C*1.14,min(E,1.));
  result+=max(E-1.,0.)*C*.2;
+ result+=vec3(.32,.239,.067)*beam;
  frag=vec4(result,1.);
 }`
 function render(canvas,mesh,T){
  const stride=44
- const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(54*4),pivot:new Float32Array(54*4),event:new Float32Array(4)}
+ const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(74*4),pivot:new Float32Array(74*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4)}
  const attrs=['position','normal','pigment','motion']
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
  if(!gl)throw new Error('WebGL 2 不可用')
@@ -291,7 +336,7 @@ function render(canvas,mesh,T){
    gl.viewport(0,0,canvas.width,canvas.height)
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.uniformMatrix4fv(u[0],false,data.cameraMatrix)
-   gl.uniform4fv(u[1],data.shift);gl.uniform4fv(u[2],data.pivot);gl.uniform4fv(u[3],data.event)
+   gl.uniform4fv(u[1],data.shift);gl.uniform4fv(u[2],data.pivot);gl.uniform4fv(u[3],data.event);gl.uniform4fv(u[4],data.patrol);gl.uniform4fv(u[5],data.sight)
    gl.uniform2f(outline,0,0)
    gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_INT,0)
    gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)

@@ -262,3 +262,39 @@ kbd{background:var(--ink);color:var(--paper);box-shadow:none}
 #heat.delivery meter{width:100%;accent-color:var(--butter)}
 #heat.delivery.danger div{color:#ff876d}
 @media(max-height:500px){#shade section:has(.tickets){padding:.7rem 1.4rem}#copy:has(.tickets){margin:.45rem 0 .8rem}.ticket .shot{height:15vh}.ticket{gap:.15rem}.ticket b{font-size:1.12rem}}
+#lookout{position:absolute;right:2.2%;top:14%;width:min(25vw,22rem);height:auto;border:var(--stroke);box-shadow:var(--stamp);cursor:pointer;touch-action:manipulation;z-index:2}
+#lookout.expanded{width:min(34vw,55vh);max-height:64%;top:14%;right:6%}
+#kit{position:absolute;left:3.7%;top:30%;width:min(22vw,19rem);font-weight:bold;font-size:.85rem;color:var(--mint);padding:.35rem .6rem;background:#132340ee;pointer-events:none}
+.nightTwo #heat{left:3.7%;right:auto;top:41%;max-width:22vw}
+.nightTwo #souvenir{top:36%;right:7%}
+.nightTwo #hint{text-align:center;max-width:42vw}
+.nightTwo #objective{left:3.7%;max-width:27vw}
+.nightTwo #cue{font-size:.8rem}
+.nightTwo #toast{max-width:50vw;white-space:normal;text-align:center}
+.nightTwo #controls:not(.travel){bottom:3.2%;left:18%;max-width:33vw}
+.nightTwo #controls:not(.travel) #hint{max-width:30vw}
+.nightTwo #controls:not(.travel) #actions{flex-wrap:wrap;justify-content:center}
+.nightTwo #controls:not(.travel) #action,.nightTwo #alt{min-width:7em;font-size:1.08rem}
+@media(max-height:550px){
+ #lookout{top:17%;right:1.8%;width:23vw}
+ #kit{top:34%;font-size:10px}
+ .nightTwo #heat{top:44%;font-size:10px;padding:.36rem .5rem}
+ .nightTwo #objective{top:17%}
+ .nightTwo #controls.travel.moving{bottom:2%;width:39%}
+ .nightTwo #controls.travel.moving #actions{left:114%}
+ .nightTwo #controls.travel.moving #hint{max-width:38vw}
+ .nightTwo #toast{bottom:29%}
+}
+#lookout{left:auto;bottom:auto;pointer-events:auto}
+#ripple{position:absolute;pointer-events:none;border:2px solid;aspect-ratio:2;border-radius:50%;transform:translate(-50%,-50%)}
+.message{background:#243f64;border-left:.25rem solid var(--mint);padding:.75em 1em;text-align:left;margin-bottom:1em}
+.nightTwo.touch #action kbd{display:none}
+#app:has(.nightTwo:not([hidden])) #watch{position:absolute;left:0;top:56vh;flex-direction:column;gap:.4rem;padding:0;pointer-events:none}
+#app:has(.nightTwo:not([hidden])) #watch div{width:9rem}
+#app:has(.nightTwo:not([hidden])) #watch .portrait{width:2.8rem}
+#app:has(.nightTwo:not([hidden])) #watch div{padding:.3rem .5rem .45rem 3rem}
+#app:has(.nightTwo:not([hidden])) #watch{flex-direction:row;top:52vh;transform:scale(.78);transform-origin:left top}
+@media(max-height:550px),(max-aspect-ratio:3/2){
+ #app:has(.nightTwo:not([hidden])) #watch{top:53vh;transform:scale(.69)}
+ .nightTwo #kit{max-width:24vw;width:auto;line-height:1.15}
+}

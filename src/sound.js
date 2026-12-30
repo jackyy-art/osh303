@@ -126,13 +126,18 @@ class Sound {
   }
   update(g){
     if(!this.ctx||g.done)return
-    const s=g.stage,p=this.previous||{},risk=Math.max(g.lamp||0,g.tension||0)
+    const s=g.stage,p=this.previous||{},risk=Math.max(g.world?.exposure||0,g.balance||0,g.tension||0,g.lamp||0)
     const threat=g.warn.some(Boolean)||s==='lights'||s==='sweep'||risk>.72
-    const region=s==='hall'||s==='lights'||s==='sweep'?'hall':s==='signal'||s==='haul'||g.open?'balcony':'dorm'
+    const region=s==='hall'||s==='lights'||s==='sweep'?'hall':s==='signal'||s==='haul'||g.open?'balcony':g.region||'dorm'
     this.loop('room',region,'air',.64)
     this.loop('pulse',threat?'danger':null,'air',.75,.14)
     const hands=g.held&&s==='water'?'pour':s==='cool'&&g.blow>0?'blow':null
     this.loop('hands',hands,'fx',hands==='blow'?.23+.24*g.blow:.47,.019)
+    if(g.world){
+      if(g.world.guard.state==='listen'&&p.guard!=='listen')this.play('keys',g)
+
+
+    }
     if(p.s!==s){
       const hit={route:'phone',cat:'cat',friend:'turn',calm:'turn',sweep:'blanket'}
       if(p.s==='water')this.play('waterStop',g)
@@ -144,12 +149,12 @@ class Sound {
     if(risk>.75&&!p.high)this.play('dangerPing')
     if(s==='calm'&&g.held&&!p.held)this.play('pat',g)
     if(p.food&&!g.food)this.play(p.s==='cat'?'purr':'bag',g)
-    if(g.mint&&!p.mint)this.play(g.delivery?'page':'clip',g)
+    if(g.mint&&!p.mint&&!g.delivery)this.play('clip',g)
     if(g.taken&&!p.taken)this.play('bag',g)
     const duck=threat?.22:this.ctx.currentTime<this.duck?.37:1
     const mix=duck*this.levels.music*(this.analyser?.18:1)
     if(p.mix!==mix)this.gain(this.buses.music,mix,mix<p.mix?.035:.32)
-    this.previous={s,temp:g.temp,alert:g.warn.some(Boolean),high:risk>.75,held:g.held,food:g.food,mint:g.mint,taken:g.taken,mix}
+    this.previous={s,time:g.time,guard:g.world?.guard.state,visitor:g.world?.visitor,temp:g.temp,alert:g.warn.some(Boolean),high:risk>.75,held:g.held,food:g.food,mint:g.mint,taken:g.taken,mix}
   }
   stopMic(){
     ++this.token
