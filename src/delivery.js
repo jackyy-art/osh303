@@ -33,13 +33,14 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game.j
       case 'signal':
         if(alt||this.time-this.lastHum<24)return
         this.lastHum=this.time
-        this.sound('switch')
+        this.sound('hum')
         if(!this.snoring){
           this.clean=false
           this.noise('哼错暗号',25,[.7,1.15,.45])
           if(!this.done)this.tip('等呼噜响起再轻哼')
           return
         }
+        this.sound('signalOK')
         this.noise('轻哼',12,[.7,1,.5])
         if(!this.done&&++this.hums===3)this.goto('haul',15)
         return
@@ -67,7 +68,7 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game.j
       if(this.lamp>.8)this.clean=false
       if(!this.held)return
       if(++this.doorFrames%60===0){
-        this.sound('step')
+        this.sound('door')
         this.noise('门轴',19,[1.35,.7,.45])
         if(!this.done&&this.doorFrames===240)this.receive()
       }
@@ -77,7 +78,7 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game.j
       if(this.tension>.8)this.clean=false
       if(!this.held)return
       if(++this.haulFrames%75===0){
-        this.sound('rip')
+        this.sound('rope')
         this.noise('吊绳摩擦',12,[.9,.6,.5])
         if(!this.done&&this.haulFrames===300)this.receive()
       }

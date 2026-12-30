@@ -56,7 +56,7 @@ class Night {
       this.walking=this.ladder!==prev
       if(this.move)this.move--
       if(Math.floor(prev+.61)!==Math.floor(this.ladder+.61)){
-        this.sound('step')
+        this.sound('ladder')
         this.noise('踩梯',down?32:this.ally?13:19,[.3,.8,2])
         if(this.done)return
       }
@@ -80,10 +80,10 @@ class Night {
     this.distance+=dist
     if(this.distance>.61){
       this.distance-=.61
-      this.sound('step')
       const rug=this.z>-.87&&this.z<2.28
       const slippers=Math.hypot(this.x-1.38,this.z-2.28)<.38
       this.noise(slippers?'碰拖鞋':rug?'地毯脚步':'木板脚步',this.soft?1:slippers?14:rug?3:9,[.4,.7,1.25])
+      this.sound(this.soft?'stepSoft':slippers?'slipper':rug?'stepRug':'stepWood')
     }
   }
   get done(){return this.stage==='win'||this.stage==='fail'}
@@ -100,7 +100,7 @@ class Night {
     this.age=this.progress=this.move=this.idle=this.force=this.red=this.sudden=0
     this.wait=delay
     this.release(false)
-    this.sound('change')
+    if(stage==='walk'||stage==='climb')this.sound('clip')
   }
   fail(reason,who=-1){
     if(this.done)return
@@ -168,7 +168,7 @@ class Night {
       }
     }else if(this.stage==='lights'){
       this.lightOff=true
-      this.sound('switch')
+      this.sound('lights')
     }else if(this.stage==='stairs'){
       this.move=48
     }else if(this.stage==='climb'){
@@ -196,7 +196,7 @@ class Night {
     this.force=0
   }
   water(){
-    this.sound('switch')
+
     this.noise('接水',this.progress>(this.waterTarget+10)/100?48:16,[.7,1.4,.6])
     if(!this.done)this.goto('window',45)
   }
@@ -204,7 +204,7 @@ class Night {
     const tear=this.stage==='tear'
     this.held=false
     this.progress=0
-    this.sound(tear?'rip':'slurp')
+    this.sound(tear?'tear':'slurp')
     this.noise(tear?'撕袋':'吸面',tear?(slow?14:42):(slow?12:38),[1.8,.5,.8])
     if(this.done)return
     if(tear&&this.snoring&&++this.quietPackets===2)this.memories.add(1)
@@ -238,7 +238,7 @@ class Night {
     }
     if(s==='cat'||s==='friend'){
       if(s==='cat'&&this.pounce&&this.age===90){
-        this.sound('warn')
+        this.sound('scratch')
         this.noise('猫扒窗',20,[1.25,.6,.8],0)
         if(this.done)return
       }
@@ -315,13 +315,13 @@ class Night {
       }else if(s==='crush'){
         this.progress+=1/120
         if(this.progress>=1-1e-6){
-          this.sound('rip')
+          this.sound('crush')
           this.noise('压桶',36,[1.8,.5,.8])
           if(!this.done)this.goto('return',60)
         }
       }
     }
-    if(s==='crush'&&this.age===48)this.sound('truck')
+    if(s==='crush'&&this.age===48)this.sound('thunder')
   }
 }
 if(typeof module!=='undefined')module.exports=Night

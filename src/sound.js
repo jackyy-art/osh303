@@ -1,55 +1,155 @@
-// Short filtered-noise foley. The microphone graph is never connected to output.
+// Audio clocks never feed the simulation. No microphone connection to speakers.
 class Sound {
   muted=false
   token=0
+  cache=new Map()
+  loops=new Map()
+  shots=new Set()
+  levels={music:.55,air:.45,fx:.82,cues:.86}
+  scene='lobby'
   start(){
-    try {
+    try{
       if(!this.ctx){
         const c=this.ctx=new (window.AudioContext||window.webkitAudioContext)()
-        this.out=c.createGain();this.out.connect(c.destination)
-        this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
-        const data=this.noise.getChannelData(0)
-        for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+        const limiter=c.createDynamicsCompressor()
+        limiter.threshold.value=-9;limiter.knee.value=7;limiter.ratio.value=9
+        limiter.attack.value=.003;limiter.release.value=.15
+        this.out=c.createGain();this.out.connect(limiter);limiter.connect(c.destination)
+        this.buses={}
+        try{
+          const data=JSON.parse(localStorage.getItem('303-mix')||'{}')
+          for(const k in this.levels)if(data[k]>=0&&data[k]<=1&&typeof data[k]==='number')this.levels[k]=data[k]
+        }catch{}
+        for(const k in this.levels){
+          const b=this.buses[k]=c.createGain();b.gain.value=this.levels[k];b.connect(this.out)
+        }
+        this.setScene(this.scene)
+        for(const id of ['snore','keys','ladder','tap','warn','stepWood','stepRug','stepSoft'])this.load(id)
       }
       this.ctx.resume().catch(()=>{})
-      this.out.gain.value=this.muted?0:1
-    }catch{}
+      this.gain(this.out,this.muted||this.scene==='calibrate'?0:1,.012)
+    }catch(e){console.warn('音频不可用',e)}
   }
-  play(id,length=1.3){
+  gain(node,v,time=.09){
+    if(!node||!this.ctx)return
+    const t=this.ctx.currentTime
+    node.gain.cancelScheduledValues(t)
+    node.gain.setTargetAtTime(v,t,time)
+  }
+  volume(k,v){
+    this.levels[k]=Math.max(0,Math.min(1,v))
+    this.gain(this.buses?.[k],this.levels[k],.02)
+    try{localStorage.setItem('303-mix',JSON.stringify(this.levels))}catch{}
+  }
+  load(id){
+    if(this.cache.has(id))return this.cache.get(id)
+    const ext=['lobby','album','noodles','delivery','danger','dorm','hall','balcony'].includes(id)?'mp3':'wav'
+    const task=(async()=>{
+      const raw=window.audioBank?.[id]
+      let bytes
+      if(raw)bytes=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)).buffer
+      else{
+        const r=await fetch('src/audio/'+id+'.'+ext)
+        if(!r.ok)throw Error(r.status)
+        bytes=await r.arrayBuffer()
+      }
+      return this.ctx.decodeAudioData(bytes)
+    })().catch(e=>{console.warn('无法载入 '+id,e);this.cache.delete(id);return null})
+    this.cache.set(id,task)
+    return task
+  }
+  loop(slot,id,bus,level,fade=.28){
+    if(!this.ctx)return
+    const old=this.loops.get(slot)
+    if(old&&old.id===id){
+      if(old.level!==level){old.level=level;this.gain(old.node,level,fade)}
+      return
+    }
+    if(old){
+      this.gain(old.node,0,fade)
+      old.src?.stop(this.ctx.currentTime+fade*6)
+      this.loops.delete(slot)
+    }
+    if(!id)return
+    const rec={id,level}
+    this.loops.set(slot,rec)
+    this.load(id).then(buf=>{
+      if(this.loops.get(slot)!==rec)return
+      if(!buf){this.loops.delete(slot);return}
+      const c=this.ctx,src=rec.src=c.createBufferSource(),node=rec.node=c.createGain()
+      src.buffer=buf;src.loop=true;node.gain.value=0
+      src.connect(node);node.connect(this.buses[bus]);src.start()
+      this.gain(node,rec.level,fade)
+    })
+  }
+  setScene(scene){
+    const changed=this.scene!==scene
+    this.scene=scene
+    if(changed)this.duck=0
+    if(!this.ctx)return
+    const quiet=['pause','calibrate','end'].includes(scene)
+    this.loop('theme',quiet?null:scene,'music',scene==='lobby'?.9:.66,.22)
+    this.loop('room',scene==='calibrate'?null:'dorm','air',quiet?.19:.65)
+    this.loop('pulse',null,'air',0,.12)
+    this.loop('hands',null,'fx',0,.022)
+    this.previous=null
+    if(changed||quiet||scene==='lobby'){
+      for(const s of this.shots)if(!['tap','select','back'].includes(s.key))s.stop()
+    }
+    this.gain(this.buses.music,this.levels.music)
+    this.gain(this.out,this.muted||scene==='calibrate'?0:1,.02)
+  }
+  async play(id,game=null,delay=0){
     const c=this.ctx
-    if(!c||this.muted||!this.out)return
-    const sound=(type,hz,end,dur,amp,delay=0)=>{
-      const t=c.currentTime+delay
-      const g=c.createGain(),noise=type==='noise'
-      const src=noise?c.createBufferSource():c.createOscillator()
-      const filter=noise?c.createBiquadFilter():src
-      if(noise){
-        src.buffer=this.noise;src.loop=true;filter.type='bandpass'
-        filter.Q.value=.82;src.connect(filter)
-      }else src.type=type
-      filter.frequency.setValueAtTime(hz,t)
-      filter.frequency.exponentialRampToValueAtTime(end,t+dur)
-      filter.connect(g);g.connect(this.out)
-      g.gain.setValueAtTime(0,t)
-      g.gain.linearRampToValueAtTime(amp,t+dur*.17)
-      g.gain.exponentialRampToValueAtTime(.0001,t+dur)
-      src.start(t);src.stop(t+dur+.02)
+    if(!c||this.muted||!id||this.scene==='calibrate')return
+    const t=c.currentTime,scene=this.scene
+    const cue=['warn','safe','keys','snore','win','oops','story','unlock','dangerPing','ready','signalOK'].includes(id)
+    const vol={snore:.74,keys:.92,tap:.31,stepRug:.41,stepSoft:.29,stepWood:.5,ladder:.52,cat:.35,hum:.31,story:.46,warn:.58,ready:.39,dangerPing:.41,turn:.59,select:.42,safe:.35,signalOK:.31,phone:.36,thunder:.53,truck:.5}
+    const pos={snore:.53,cat:-.28,scratch:-.32,keys:-.46,door:-.23,slipper:.44,turn:[-.52,.53,-.48][game?.warn?.findIndex(Boolean)]}
+    const pan=pos[id]??Math.max(-.5,Math.min(.5,(game?.x||0)*.24))
+    const span=id==='snore'&&game?(game.stop-36)/60:0
+    if(['snore','keys','warn','dangerPing','phone'].includes(id))this.duck=t+(span||1.2)
+    const b=await this.load(id)
+    if(!b||(scene!==this.scene&&!['tap','select','back'].includes(id))||this.muted||c.currentTime-t>.38)return
+    const src=c.createBufferSource(),g=c.createGain()
+    src.key=id;src.buffer=b
+    const vary=/^(step|ladder|slurp|tear|rope|door|turn|pat|hum)/.test(id)
+    src.playbackRate.value=span?b.duration/span:vary?.95+Math.random()*.1:1
+    g.gain.value=vol[id]??.64
+    src.connect(g)
+    const dest=this.buses[cue?'cues':'fx']
+    if(c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(dest)}
+    else g.connect(dest)
+    if(this.shots.size>=14)this.shots.values().next().value.stop()
+    this.shots.add(src);src.onended=()=>this.shots.delete(src)
+    src.start(c.currentTime+delay)
+  }
+  update(g){
+    if(!this.ctx||g.done)return
+    const s=g.stage,p=this.previous||{},risk=Math.max(g.lamp||0,g.tension||0)
+    const threat=g.warn.some(Boolean)||s==='lights'||s==='sweep'||risk>.72
+    const region=s==='hall'||s==='lights'||s==='sweep'?'hall':s==='signal'||s==='haul'||g.open?'balcony':'dorm'
+    this.loop('room',region,'air',.64)
+    this.loop('pulse',threat?'danger':null,'air',.75,.14)
+    const hands=g.held&&s==='water'?'pour':s==='cool'&&g.blow>0?'blow':null
+    this.loop('hands',hands,'fx',hands==='blow'?.23+.24*g.blow:.47,.019)
+    if(p.s!==s){
+      const hit={route:'phone',cat:'cat',friend:'turn',calm:'turn',sweep:'blanket'}
+      if(p.s==='water')this.play('waterStop',g)
+      if(p.s==='window')this.play('window',g)
+      if(hit[s])this.play(hit[s],g)
     }
-    switch(id){
-      case 'snore':
-        sound('noise',165,470,length,.55)
-        sound('triangle',87,62,length,.086)
-        sound('noise',310,108,length*.45,.42,length*.53);break
-      case 'step': sound('sine',175,54,.32,.22);sound('noise',940,135,.22,.23);break
-      case 'truck':case 'growl':sound('noise',70,280,2,.68);break
-      case 'keys':for(let i=0;i<4;i++)sound('noise',4900,1830,.27,.1,i*.43);break
-      case 'rip':sound('noise',2500,620,.56,.3);break
-      case 'slurp':sound('noise',600,1800,.46,.17);break
-      case 'warn':sound('triangle',371,210,.42,.19);break
-      case 'oops':sound('triangle',297,44,.8,.2);sound('noise',150,44,.48,.33);break
-      case 'win':sound('sine',610,990,.67,.15);break
-      default:sound('sine',490,316,.13,.09)
-    }
+    if(p.temp>58&&g.temp<=58)this.play('ready')
+    if(p.alert&&!g.warn.some(Boolean))this.play('safe')
+    if(risk>.75&&!p.high)this.play('dangerPing')
+    if(s==='calm'&&g.held&&!p.held)this.play('pat',g)
+    if(p.food&&!g.food)this.play(p.s==='cat'?'purr':'bag',g)
+    if(g.mint&&!p.mint)this.play(g.delivery?'page':'clip',g)
+    if(g.taken&&!p.taken)this.play('bag',g)
+    const duck=threat?.22:this.ctx.currentTime<this.duck?.37:1
+    const mix=duck*this.levels.music*(this.analyser?.18:1)
+    if(p.mix!==mix)this.gain(this.buses.music,mix,mix<p.mix?.035:.32)
+    this.previous={s,temp:g.temp,alert:g.warn.some(Boolean),high:risk>.75,held:g.held,food:g.food,mint:g.mint,taken:g.taken,mix}
   }
   stopMic(){
     ++this.token

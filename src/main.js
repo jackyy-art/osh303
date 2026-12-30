@@ -63,6 +63,23 @@ function boot(T){
  const ms=n=>(Math.max(0,n)/60).toFixed(1)+' 秒'
  const set=(sel,val)=>{const el=$(sel);if(el.textContent!==val)el.textContent=val}
  const start=$('#start')
+ function activateAudio(){snd.start()}
+ window.addEventListener('pointerdown',activateAudio,{capture:true})
+ window.addEventListener('keydown',activateAudio,{capture:true})
+ document.addEventListener('click',e=>{
+   const b=e.target.closest('button')
+   if(!b||b.disabled||['action','alt','target','audio','pause','album'].includes(b.id))return
+   snd.play(b.dataset.play!==undefined||b.id==='start'?'select':b.textContent.includes('主菜单')?'back':'tap')
+ },true)
+ function mixer(){
+   const labels={music:'配乐',air:'环境与心跳',fx:'动作与界面',cues:'风险与提示'}
+   dialog('303   /   AUDIO','声音设置',Object.entries(labels).map(([k,v])=>'<label style="display:flex;align-items:center;justify-content:space-between;margin:.7em 0">'+v+'<input aria-label="'+v+'" style="width:60%;accent-color:#ffcf60" type="range" min="0" max="100" value="'+Math.round(snd.levels[k]*100)+'" data-mix="'+k+'"></label>').join(''),[['完成',()=>game?interrupt():resume()]])
+   document.querySelectorAll('[data-mix]').forEach(el=>{
+     el.oninput=()=>snd.volume(el.dataset.mix,+el.value/100)
+     el.onchange=()=>snd.play(el.dataset.mix==='cues'?'ready':'tap')
+   })
+ }
+ $('#mix').onclick=mixer
  if(window.stills?.album)document.documentElement.style.setProperty('--album','url("'+window.stills.album+'")')
  const chapters=createChapters(stories)
  let storage
@@ -75,7 +92,7 @@ function boot(T){
  function collect(){
    for(const id of game.memories){
      if(!progress.unlock(active,id))continue
-     tally()
+     tally();snd.play('story',null,.16)
      flashUntil=game.time+150
      $('#souvenir').innerHTML='<span class="portrait p'+id+'"></span>夜话入册　'+active.stories[id][1]
    }
@@ -83,6 +100,7 @@ function boot(T){
  }
  function album(wasMic=mode==='mic',chapter=active,stats=false){
    if(game?.done)return
+   snd.setScene('album');snd.play('page')
    const playing=!!game
    if(wasMic){++token;snd.stopMic();mode='manual'}
    const cards=chapter.stories.map(([name,title,clue,story],i)=>{
@@ -100,7 +118,7 @@ function boot(T){
    for(const tab of document.querySelectorAll('[data-night]'))tab.onclick=()=>album(wasMic,progress.entries[Number(tab.dataset.night)])
    for(const button of document.querySelectorAll('.found button')){
      button.onclick=()=>{
-       const id=Number(button.dataset.card)
+       snd.play('page');const id=Number(button.dataset.card)
        const [name,title,,story]=chapter.stories[id]
        dialog('303 夜话册　/　'+name,title,'<div class="spread"><span class="portrait p'+id+'"></span><p>'+story+'</p></div>',[['翻回夜话册',()=>album(wasMic,chapter)]])
      }
@@ -196,12 +214,14 @@ function boot(T){
  }
  function resume(){
    if(lost)return
+   const pausedBefore=snd.scene==='pause'
+   snd.setScene(game?active.id:'lobby');if(pausedBefore&&game)snd.play('resume')
    shade.hidden=true;paused=false;prev=performance.now();acc=0
    if(game){game.wait=Math.max(game.wait,22);snd.start()}
    document.activeElement?.blur()
  }
  function showScreen(playing){
-   for(const id of ['#brand','#record','#home'])$(id).hidden=playing
+   for(const id of ['#mix','#brand','#record','#home'])$(id).hidden=playing
    for(const id of ['#clock','#watch','#pause','#hud'])$(id).hidden=!playing
  }
  function record(){set('#record','个人积分　'+progress.total+' 分　›')}
@@ -231,17 +251,22 @@ function boot(T){
    clear()
    if(!mic)snd.stopMic()
    mode=mic?'mic':'manual'
-   resetView();snd.start();game=active.create();set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>snd.play(id,(game.stop-36)/60)
+   resetView();snd.start();game=active.create();set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
+     if(id==='win'||id==='oops')snd.setScene('end')
+     snd.play(id,game,id==='signalOK'?.19:0)
+     if(id==='warn'&&game.warn.some(Boolean))snd.play('turn',game,.1)
+   }
    flashUntil=0;game.wait=42;shown=''
    showScreen(true);resume();hud()
  }
  function interrupt(help=false,why=''){
    const playing=game&&!game.done
+   if(playing){snd.setScene('pause');snd.play('pause')}
    const wasMic=mode==='mic'
    ++token;snd.stopMic();mode='manual'
    const choices=[[playing?'继续潜行':'知道了',resume]]
    if(playing){
-     choices.push(['选择关卡',choose],['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
+     choices.push(['声音设置',mixer],['选择关卡',choose],['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
      if(wasMic)choices.push(['重新开麦',()=>mic(true)])
    }
    dialog('DORM 303   /   '+(game?active.label:'潜行指南'),help?'潜行指南':'夜深了，歇一会儿',
@@ -252,6 +277,7 @@ function boot(T){
    if(game&&!game.done&&!visible())interrupt()
  }
  async function mic(continuing=false){
+   snd.setScene('calibrate')
    const id=++token
    const fallback=()=>{++token;snd.stopMic();mode='manual';continuing?resume():play()}
    dialog('真声模式','麦克风校准','仅在本机分析音量，不录音、不上传。\n建议佩戴耳机，减少外放干扰。\n<strong id="level">请允许麦克风访问</strong>',[['改用手动模式',fallback],['主菜单',home]])
@@ -269,6 +295,7 @@ function boot(T){
    }catch(e){
      if(id!==token)return
      snd.stopMic()
+     snd.setScene('pause')
      dialog('真声模式','暂时无法开麦',e.name==='NotAllowedError'?'未获麦克风权限，手动模式同样可以通关。':e.name==='Error'?e.message:'当前麦克风不可用，请检查设备或浏览器权限。',[['使用手动模式',fallback],['主菜单',home]])
    }
  }
@@ -288,6 +315,7 @@ function boot(T){
    }
    const next=progress.entries[progress.entries.indexOf(active)+1]
    const unlocked=won&&next&&!progress.available(next)
+   if(unlocked)snd.play('unlock',null,1.45)
    const gain=progress.finish(active,g)
    const again=()=>mode==='mic'?mic():play()
    dialog(won?'303 夜巡社   ·   '+active.label+'通过':'303 夜巡社   ·   违纪通报',won?g.ending:'被发现了！',
@@ -384,7 +412,7 @@ function boot(T){
  function hud(){
    const g=game,s=g.stage
    if(g.done)return
-   collect()
+   snd.update(g);collect()
    let [speaker,title,button,hint,second]=stageText[s]||[0,'','','']
    const travel=g.walkingStage||s==='stairs'||s==='climb'
    stick.hidden=!(travel&&mobile)
