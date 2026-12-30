@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="780" viewBox="0 0 1040 780" role="img" aria-labelledby="title desc">
+<title id="title">303 宿舍平面与吹面交互线框</title>
+<desc id="desc">房间北边阳台，南边楼道，四张床沿东西墙。右侧展示竖屏的风险提示、泡面、节拍和力度控制区域。</desc>
+<defs>
+  <style>
+    text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#e7edf5;font-size:16px}
+    .head{font-size:23px;font-weight:bold}.muted{fill:#abc1d5;font-size:14px}.hot{fill:#ffcf76}.mint{fill:#6ce5c5}.center{text-anchor:middle}
+    .box{fill:#263950;stroke:#54718e;stroke-width:1.5}.line{fill:none;stroke:#53728c;stroke-width:2}
+  </style>
+  <g id="bed"><rect class="box" width="100" height="192" rx="6"/><rect fill="#405671" x="10" y="10" width="80" height="35" rx="8"/><path class="line" d="M10 56H90M10 166H90"/></g>
+  <marker id="tip" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path fill="#ffcf76" d="M0 0L6 3L0 6"/></marker>
+</defs>
+<rect width="1040" height="780" rx="24" fill="#0d1625"/>
+<text class="head" x="40" y="48">01　303 房间平面</text>
+<text class="head" x="606" y="48">02　桌面特写 · 手势模式</text>
+<rect x="126" y="84" width="336" height="96" fill="#193944" stroke="#5ca7ad"/>
+<text x="294" y="118" class="center mint">阳台 ・ 晾衣绳</text>
+<text x="294" y="151" class="center muted">推窗散味　／　猫上窗台</text>
+<path d="M126 180H462V628H126Z" fill="#152438" stroke="#68829a" stroke-width="4"/>
+<path d="M244 180H344" stroke="#6ce5c5" stroke-width="7"/>
+<use href="#bed" x="138" y="196"/><use href="#bed" x="350" y="196"/>
+<use href="#bed" x="138" y="414"/><use href="#bed" x="350" y="414"/>
+<g class="center">
+<text x="188" y="282">01 林</text><text x="188" y="318" class="muted">包装声</text>
+<text x="400" y="282">02 张</text><text x="400" y="318" class="muted">呼噜</text>
+<text x="188" y="500">03 王</text><text x="188" y="536" class="muted">床架震动</text>
+<text x="400" y="500" class="hot">04 玩家</text><text x="400" y="536" class="muted">上铺起点</text>
+<rect x="245" y="195" width="98" height="53" fill="#614632" rx="6" stroke="#ffcf76"/><text class="hot" x="294" y="228">备餐台</text>
+<path d="M350 472H294V256" stroke="#ffcf76" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tip)" fill="none"/>
+<text x="314" y="376" class="hot">去</text><text x="314" y="400" class="hot">程</text>
+<path d="M346 432h-20v70h20m-20-52h20m-20 18h20m-20 18h20" class="line"/>
+<path d="M252 628H336" stroke="#0d1625" stroke-width="7"/>
+<rect x="40" y="631" width="508" height="105" fill="#1f3649"/>
+<path d="M294 682L246 540H342Z" fill="#ddebfc" opacity=".15"/>
+<text x="294" y="615">303</text>
+<text x="93" y="667" class="muted">304 门口</text><text x="294" y="708" class="mint">楼道 · 宿管视线</text>
+<path d="M452 679H143" fill="none" stroke="#6ce5c5" stroke-width="2" stroke-dasharray="8 5"/>
+<circle cx="294" cy="679" r="8" fill="#6ce5c5"/>
+<rect x="609" y="83" width="366" height="654" rx="32" fill="#182638" stroke="#4c6783" stroke-width="2"/>
+<text x="792" y="116" class="muted">宿主安全区</text>
+<path class="line" d="M623 133H961"/>
+<text x="675" y="168">第 1 夜</text><text x="796" y="168" class="mint">手势</text><text x="928" y="168">暂停</text>
+<rect x="635" y="196" width="314" height="42" rx="12" fill="#263950"/>
+<text x="792" y="223">林学霸　·　香味正飘过去</text>
+<text x="792" y="296" style="font-size:34px" class="hot">82°C</text>
+<path d="M762 361Q783 331 751 321M797 361Q814 339 793 317M828 361Q853 337 831 321" fill="none" stroke="#d0dfed" stroke-width="4" opacity=".6"/>
+<path d="M710 390L731 479Q792 502 853 479L874 390Z" fill="#a9423b"/>
+<ellipse cx="792" cy="390" rx="82" ry="25" stroke="#f9e7c5" stroke-width="6" fill="#db883b"/>
+<text x="792" y="451">夜宵 303</text>
+<text x="792" y="525" class="mint">按住上滑，保持轻吹</text>
+<rect x="642" y="552" width="300" height="12" rx="6" fill="#405671"/>
+<rect x="739" y="552" width="87" height="12" rx="6" fill="#ffcf76"/>
+<path d="M755 546V570" stroke="white" stroke-width="4"/>
+<text x="792" y="591" class="hot">呼噜中　还剩 1.1 秒</text>
+<rect x="643" y="610" width="298" height="73" rx="17" fill="#20524f" stroke="#6ce5c5"/>
+<text x="792" y="640" class="mint">↑　轻吹　48%</text>
+<text x="792" y="665" class="muted">松手即停</text>
+<text x="792" y="714" class="muted">底部手势避让</text>
+</g></svg>
