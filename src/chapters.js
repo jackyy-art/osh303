@@ -2,10 +2,10 @@
 function createChapters(stories){
  return [
   {id:'noodles',label:'第一夜',title:'凌晨两点的红烧牛肉面',stories,
-   create:()=>new Night(),image:'cool',summary:'借呼噜下床，赶在查寝前吃完泡面。',mic:true,
+   create:()=>new Night(),image:'cool',cover:'cover-noodles',summary:'借呼噜下床，赶在查寝前吃完泡面。',mic:true,
    result:g=>g.ally?'“你吃吧，我替你盯门。”':'面吃完了，没人发现你的夜宵。'},
   {id:'delivery',label:'第二夜',title:'走廊声控灯：外卖吊绳大作战',requires:'noodles',
-   create:()=>new DeliveryNight(),image:'delivery',summary:'穿过巡逻线，或去阳台迎风提篮。',
+   create:()=>new DeliveryNight(),image:'delivery',cover:'cover-delivery',summary:'穿过巡逻线，或去阳台迎风提篮。',
    help:'下梯去窗前小桌，空格查看订单。靠近室友或物件按 E。按 M 或点右上角走廊图查看全层，绿点是你，红点是宿管。\n\n正门在床梯左侧，开门往右经过 304，去 305 前的取餐架。宿管会检查敞开的门，过门后记得关门。躲到推车或消防柜后等手电移开。\n\n阳台入口在小桌右侧。走到吊篮边，借呼噜打出短、短、长三声暗号。可在暗号阶段点开麦，先静默三秒再轻哼校准。移动或按 E 可离开暗号，进度保留。提篮时左右稳住，E 下放或锁绳，松手后向下走可暂离。\n\n取餐后用 E 护餐，慢走回床梯，爬上床后关灯。键盘 WASD 或方向键移动，Shift 慢走，手机使用摇杆和动作键。',
    portraits:[0,1,2,4,3,4,5,1,2,0,0,3,3,0,1,2],
    result:g=>(g.route==='door'?'正门取餐':'阳台吊篮')+' · 餐品完好度 '+Math.round(g.integrity)+'%'+(g.ally?' · 鸡腿分给老六':''),

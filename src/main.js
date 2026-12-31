@@ -238,12 +238,17 @@ function boot(T){
    home()
    const rows=progress.entries.map((e,i)=>{
      const open=progress.available(e)
-     const image=window.stills?.[e.image]||'src/stills/'+e.image+'.webp'
      const status=!open?'通关第一夜解锁':e.wins?'★'.repeat(e.stars)+'　'+e.best+' 分':i?'已解锁':'开始潜行'
-     return '<button class="ticket" data-play="'+i+'" '+(open?'':'disabled')+'><span class="shot" style="--cover:url('+image+')"></span><small>'+e.label+'　 /　0'+(i+1)+'</small><b>'+e.title+'</b><span>'+e.summary+'</span><strong>'+status+(open?'　›':'')+'</strong></button>'
+     return '<button class="ticket" data-play="'+i+'" '+(open?'':'disabled')+'><img class="shot" alt=""><small>'+e.label+'　 /　0'+(i+1)+'</small><b>'+e.title+'</b><span>'+e.summary+'</span><strong>'+status+(open?'　›':'')+'</strong></button>'
    })
    dialog('DORM 303　 /　夜间行动','选择关卡','<div class="tickets">'+rows.join('')+'</div>'+(progress.saved?'':'进度仅在本次打开期间保留。'),[['主菜单',home]])
-   document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>launch(progress.entries[+b.dataset.play]))
+   document.querySelectorAll('[data-play]').forEach(b=>{
+     const e=progress.entries[+b.dataset.play],img=b.querySelector('.shot')
+     const asset=id=>window.stills?.[id]||'src/stills/'+id+'.webp'
+     img.onerror=()=>{img.onerror=null;img.src=asset(e.image)}
+     img.src=asset(e.cover||e.image)
+     b.onclick=()=>launch(e)
+   })
    const next=progress.entries.findIndex(e=>progress.available(e)&&!e.wins)
    $('[data-play="'+(next<0?progress.entries.indexOf(active):next)+'"]').focus({preventScroll:true})
  }
@@ -441,6 +446,19 @@ function boot(T){
    $('#watch').append(div)
    return div.querySelector('b')
  })
+ function showHint(text,el=$('#hint')){
+   if(el.dataset.line===text)return
+   el.dataset.line=text
+   el.replaceChildren()
+   const parts=text.split(/(WASD|Shift|[WASDE]|空格|方向键|[↑↓]|[0-9]+(?:[.]\d+)? 秒|轻点两次|轻点一次|长按|按住|松手|松开|摇杆|轻推|向上推|向下推|向左推|向右推|短哼|长哼)/)
+   for(const [index,part] of parts.entries()){
+     if(!part)continue
+     if(index%2){
+       const tag=document.createElement(/^(WASD|Shift|[WASDE]|空格|方向键|[↑↓])$/.test(part)?'kbd':'mark')
+       tag.textContent=part;el.append(tag)
+     }else el.append(part)
+   }
+ }
  function hud(){
    const g=game,s=g.stage
    if(g.done)return
@@ -474,7 +492,10 @@ function boot(T){
    $('#voiceCode').hidden=!(g.delivery&&s==='signal')
    if(g.delivery&&s==='signal'){
      set('#voiceCode',mode==='mic'?'关麦 · '+Math.round(snd.level())+' dB':'开麦哼暗号')
-     if(mode==='mic')task.hint='呼噜时哼两短一长 · 移动松绳关麦'
+     const voice=mode==='mic',key=voice||mobile?'':'空格 '
+     task.hint=g.hums<2?'呼噜时 '+key+(voice?'短哼': '轻点')+(g.hums?'一次':'两次'):
+       g.held&&g.signalTicks>=33?(voice?'现在停声':'现在松开')+' · 确认暗号':
+       '呼噜时 '+(voice?'长哼':key+'长按')+' 0.55 秒'
    }
    if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
    $('#lookout').hidden=$('#kit').hidden=!g.delivery
@@ -482,8 +503,8 @@ function boot(T){
      $('#hud').classList.toggle('touch',mobile)
      lookout.draw(g,!renderer)
      const gear=g.items.names
-     set('#kit',(gear.length?'随身 · '+gear.join(' / '):'靠近物件 · E 互动')+(g.ally?'　老六望风':''))
-     if(s==='stairs')hint=g.ladder===0?'骑手：到了！下床看桌上的手机。'+(mobile?'向下推摇杆':'按 S 下梯'):hint
+     showHint((gear.length?'随身 · '+gear.join(' / '):mobile?'靠近物件 · 点副动作':'靠近物件 · E 互动')+(g.ally?'　老六望风':''),$('#kit'))
+     if(s==='stairs')hint=g.ladder===0?(mobile?'向下推摇杆':'按 S 下梯')+' · 去桌边看手机':hint
    }
    if(task){title=task.title;button=task.primary;second=task.secondary;hint=task.hint}
    const amount=({stairs:3,climb:3,tear:2,eat:5})[s]
@@ -548,9 +569,18 @@ function boot(T){
    $('.track b').style.background=color
    $('.track b').style.width=100*fill+'%'
    $('.track span').style.left=Math.min(99,pin*100)+'%'
-   set('#hint',hint)
+   if(!mobile){
+     hint=hint.replaceAll('副键',' E ').replaceAll('主动作','空格')
+     if(s==='haul')hint='A / D 稳篮 · 松手后按 S 离开'
+     if(s==='walk'&&g.delivery&&!g.ordered&&!g.action()&&!g.world.checkingDoor&&!g.world.caughtSight&&g.region==='dorm')hint='WASD 移动 · 去窗前看手机'
+     if(g.walkingStage&&!g.delivery&&!g.near&&!second)hint='WASD 移动 · 按住 Shift 慢走'
+   }
+   showHint(hint)
+   action.querySelector('kbd').hidden=mobile||s==='sweep'||(!g.delivery&&g.walkingStage&&!g.near)||s==='lights'&&g.lightOff
    set('#action span',button)
-   alt.hidden=!second;if(second)set('#alt',second+(mobile?'':'   E'))
+   alt.querySelector('kbd').hidden=mobile
+   alt.hidden=!second
+   if(second)set('#alt span',second)
    action.hidden=!g.delivery&&mobile&&g.byMint&&!g.mint&&!g.near
    action.classList.toggle('down',g.held)
    const block=g.walkingStage&&!g.near&&!g.delivery||g.wait>0||g.move>0||s==='sweep'||s==='lights'&&g.lightOff||s==='friend'&&!g.food
