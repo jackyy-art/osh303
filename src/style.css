@@ -298,3 +298,11 @@ kbd{background:var(--ink);color:var(--paper);box-shadow:none}
  #app:has(.nightTwo:not([hidden])) #watch{top:53vh;transform:scale(.69)}
  .nightTwo #kit{max-width:24vw;width:auto;line-height:1.15}
 }
+#lookout.expanded{width:min(38vw,74vh);top:15%;right:6%;height:auto;max-height:none}
+#voiceCode{position:absolute;left:3.6%;top:33%;z-index:3;background:var(--mint);color:var(--ink);padding:.48em .9em;font-size:1rem;border:var(--stroke);box-shadow:var(--stamp)}
+#hud:has(#voiceCode:not([hidden])) #kit{display:none}
+.offlineLink{color:var(--mint);text-decoration:underline}
+@media(max-height:550px){
+ #lookout.expanded{width:min(38vw,70vh);top:16%}
+ #voiceCode{top:33%;min-height:34px}
+}

@@ -9,6 +9,8 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     this.world=new World(random)
     this.food=this.ordered=this.taken=this.protect=this.spilled=this.sock=false
     this.route=null
+    this.visiting=this.greeting=0
+    this.extraBag=false
     this.peek=this.hums=this.signalTicks=this.haulFrames=this.tension=this.swing=this.swingSpeed=0
     this.wind=this.balance=this.lamp=this.collisions=this.peakExposure=0
     this.knotted=this.hushed=this.checked=false
@@ -35,14 +37,15 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     if(this.world.escaped)return '极限救场'
     if(this.ally)return this.patient&&this.integrity>=90?'深夜分享家':'303 共犯联盟'
     if(this.memories.has(6))return '猫口夺食'
-    if(this.sock)return '失物招领员'
+    if(this.items.pair)return '失物招领员'
+    if(this.memories.has(13))return '顺路带一份'
     if(this.integrity===100&&this.warmth>=65&&this.time<60*60)return '金牌配送员'
     return this.route==='door'?'走廊幽灵':'空中接单员'
   }
   reply(mode){
     if(!this.ordered||this.replyMode||this.taken)return
     this.replyMode=mode
-    if(mode==='quiet'){this.hushed=true;this.memories.add(10);this.tip('骑手：懂了，走廊尽头给你留着。')}
+    if(mode==='quiet'){this.hushed=true;this.memories.add(10);this.tip('骑手：懂了，304 和 305 之间的架子上。')}
     if(mode==='basket'){this.basketReady=true;this.tip('骑手：绳子我扶着，先对暗号。')}
     if(mode==='wait'){this.patient=true;this.tip('骑手：行，我不催你。两边都能取。')}
   }
@@ -56,14 +59,15 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
   navigate(){
     if(!this.walkingStage)return super.navigate()
     const {axisX:x,axisZ:z}=this
-    const speed=(this.soft?1.19:2.58)*(this.protect?.66:1)/60
+    const corridor=this.region==='hall'
+    const speed=(this.soft?(corridor?1.66:1.19):(corridor?2.97:2.58))*(this.protect?(corridor?.81:.66):1)/60
     const dist=this.world.move(this,x*speed,z*speed)
     this.walking=dist>1e-6
     if(!this.walking)return
     const angle=Math.atan2(x,z)
     if(this.taken&&!this.protect){
       const turn=1-Math.cos(this.facing-angle)
-      this.balance+=turn*(this.soft?.032:.19)+dist*(this.soft?.018:.22)
+      this.balance+=turn*(this.soft?.032:.19)+dist*(this.soft?.018:this.extraBag?.19:.15)
     }
     this.facing=angle
     this.stride+=dist*7
@@ -91,7 +95,8 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     if(this.byMint&&!this.mint)return 'note'
     if(!this.ordered&&this.z<-.3&&this.z>=-1.16&&Math.abs(this.x)<1.22)return 'order'
     if(Math.abs(this.x)<.94&&Math.abs(this.z-3.5)<.99)return 'door'
-    if(!this.taken&&near(4.9,4.8,.98))return 'parcel'
+    if(!this.taken&&near(12.9,4.8,1.06))return 'parcel'
+    if(this.items.room(this))return 'neighbour'
     if(!this.taken&&near(0,-4.9,1.06))return 'basket'
     if(!this.sock&&near(-2.7,-4.4,.83))return 'sock'
     if(!this.memories.has(11)&&near(2.9,-4.7,.86))return 'other'
@@ -132,15 +137,16 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     }
     if(!this.ordered&&(a==='parcel'||a==='basket'))return this.tip('先到窗前桌上看订单，确定取餐尾号。')
     switch(a){
+      case 'neighbour':this.items.contact(this);break
       case 'note':this.mint=true;this.memories.add(0);this.sound('page');this.tip('便签：三声暗号，短、短、长。门外有推车能藏身。');break
       case 'order':
-        this.ordered=true;this.orderTime=this.time;this.sound('phone');this.tip('尾号 303 · 正门往右取餐，或走右后方阳台吊篮。');break
+        this.ordered=true;this.orderTime=this.time;this.sound('phone');this.tip('尾号 303 · 304 和 305 之间的取餐架，或阳台吊篮。');break
       case 'door':
         this.world.toggleDoor();this.sound('door');this.peek=0
         if(!this.items.has('towel'))this.world.noise(0,3.5,.19)
         break
       case 'parcel':
-        if(!this.checked){this.checked=true;this.sound('page');this.tip('袋签 303 · 骑手正要开口，副键示意他小声。');break}
+        if(!this.checked){this.checked=true;this.sound('page');this.tip(this.hushed?'两袋拴在了一起，一袋写着 305。':'骑手正要打电话，副键示意他小声。');break}
         if(!this.hushed){this.world.noise(this.x,this.z,.76);this.clean=false;this.sound('phone')}
         this.route='door';this.receive();break
       case 'basket':this.route='basket';this.facing=Math.PI;this.goto('signal');break
@@ -167,9 +173,10 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
   }
   receive(){
     this.taken=true
+    this.extraBag=this.route==='door'
     this.memories.add(this.route==='door'?1:2)
     this.goto('return')
-    this.tip('外卖到手！副键护餐，回右下角床梯。')
+    this.tip(this.extraBag?'多拴了一份 305 的餐。副键护餐，也可以顺路送去。':'外卖到手！副键护餐，回右下角床梯。')
   }
   swingBasket(){
     const seconds=this.age/60
@@ -234,21 +241,26 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     }
     if(!this.walkingStage)return null
     const a=this.action(),item=this.items.nearby(this),hall=this.region==='hall',w=this.world
-    const labels={bed:'抓住床梯',order:'查看订单',note:'读便签',door:w.doorTarget?'轻关门':'轻开门',parcel:this.checked?'接过外卖':'核对尾号',basket:'接吊绳',sock:'捡起袜子',other:'看看隔壁'}
+    const labels={neighbour:this.items.room(this)===305&&this.extraBag?'递过袋子':'轻敲 '+this.items.room(this),bed:'抓住床梯',order:'查看订单',note:'读便签',door:w.doorTarget?'轻关门':'轻开门',parcel:this.checked?'接过外卖':'核对尾号',basket:'接吊绳',sock:'捡起袜子',other:'看看隔壁'}
     const secondary=item?.label||(this.taken?(this.protect?'松开护餐':'抱紧外卖'):a==='door'?(this.peek?'快速开关':'偷看门缝'):a==='parcel'&&!this.hushed?'示意噤声':'')
     let point=[0,1.4,-1.8],pointLabel='窗前手机',title='到窗前桌边接单',hint='绕过圆凳，到窗前小桌看手机'
     if(this.taken){
       title='把外卖带回床铺';hint=this.protect?'已经护住外卖，慢慢走':'急转会洒 · 按副键护餐'
       point=[2.1,.6,2.48];pointLabel='右侧床梯'
-      if(hall){point=[0,1.45,3.5];pointLabel='303 房门';hint='贴墙绕过推车，回到 303'}
+      if(hall){point=[0,1.45,3.5];pointLabel='303 房门';hint=(this.x>.8?'← 向左':this.x<-.8?'向右 →':'穿过房门')+' · 回到 303，副键护餐'}
       if(this.region==='balcony'){point=[1.45,.65,-3.3];pointLabel='阳台通道';hint='从右侧通道回宿舍'}
     }else if(this.ordered){
-      title=hall?'去走廊右侧取餐':this.region==='balcony'?'到栏杆中央接绳':'到正门或阳台取餐'
-      hint=hall?'躲开手电，贴墙绕推车':this.region==='balcony'?'靠近中央栏杆，准备暗号':'下方正门走廊 · 右上方通往阳台'
-      point=hall?[4.9,1,4.8]:this.z<0?[0,1,-4.85]:[0,1.5,3.5]
+      title=hall?'去 304 和 305 之间取餐':this.region==='balcony'?'到栏杆中央接绳':'到正门或阳台取餐'
+      hint=hall?(this.x>13.5?'← 向左回取餐架':'向右 → 贴墙走，绕过推车'):this.region==='balcony'?'靠近中央栏杆，准备暗号':'下方正门走廊 · 右上方通往阳台'
+      point=hall?[12.9,1,4.8]:this.z<0?[0,1,-4.85]:[0,1.5,3.5]
       pointLabel=hall?'尾号 303':this.z<0?'阳台吊篮':'303 正门'
     }
     if(a==='door')hint=w.doorTarget?'门开到足够宽就能通过':'轻开约 1.2 秒 · 留意门外手电'
+    if(a==='neighbour'){
+      const room=this.items.room(this)
+      point=[(room-303)*8,1.55,3.6];pointLabel=room+' 室'
+      hint=room===305&&this.extraBag?'袋签上就是这个门牌':'门后好像有动静'
+    }
     if(a==='parcel')hint=this.hushed?'骑手已经收起手机':'先示意小声，避免惊动宿管'
     if(a==='order')hint='读完手机消息，再自由走向任一出口'
     if(a==='note'){point=[-1.3,1.3,-1.85];pointLabel='桌角便签';hint='按主动作阅读便签'}
@@ -264,7 +276,7 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     const exposed=hall||w.exposure>0||a==='door'
     const meter=exposed?w.exposure:this.taken?this.balance:Math.max(...this.alert)/100
     const readout=exposed?(w.hidden?'掩体遮挡':'暴露 '+Math.round(100*w.exposure)+'%'):this.taken?'完好 '+this.integrity+'%':'室友警觉 '+Math.round(100*meter)+'%'
-    const detail=exposed?(w.light>0?'走廊灯亮了':'宿管 · '+({patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索'})[w.guard.state]):this.taken?(this.protect?'已护餐':'晃动 '+Math.round(100*this.balance)+'%'):'尾号 303'
+    const detail=exposed?(w.light>0?'走廊灯亮了':'宿管 · '+({patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索',observe:'驻足观察'})[w.guard.state]):this.taken?(this.protect?'已护餐':'晃动 '+Math.round(100*this.balance)+'%'):'尾号 303'
     return {title,hint,primary:labels[a]||'查看路线',secondary,point,pointLabel,meter,readout,detail}
   }
 }

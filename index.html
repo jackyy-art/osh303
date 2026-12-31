@@ -36,7 +36,7 @@
 </section>
 <button id="record"></button><small id="simple" hidden>简化画面</small>
 <section id="hud" hidden>
- <div id="ripple" hidden></div><canvas id="lookout" width="420" height="138" hidden aria-label="走廊巡逻与全图"></canvas><div id="kit" hidden></div><button id="mint" hidden>✦ 猫薄荷</button>
+ <button id="voiceCode" hidden>开麦哼暗号</button><div id="ripple" hidden></div><canvas id="lookout" width="420" height="138" hidden aria-label="走廊巡逻与全图"></canvas><div id="kit" hidden></div><button id="mint" hidden>✦ 猫薄荷</button>
  <button id="target" aria-label="使用场景道具"></button>
  <div id="stick" hidden aria-label="移动摇杆"><span>↑</span><b></b><small>潜行</small></div><div id="dot" hidden>▲</div><div id="lens" aria-label="视角操作"><button id="minus" title="缩小">−</button><button id="reset" title="复位视角 R">复位</button><button id="plus" title="放大">＋</button></div>
  <div id="cue"></div><div id="toast"></div>
@@ -60,7 +60,7 @@
 </main>
 <script src="src/game.js"></script><script src="src/engine.js"></script>
 <script src="src/dorm.js"></script><script src="src/pose.js"></script>
-<script src="src/sound.js"></script><script src="src/progress.js"></script><script src="src/world.js"></script><script src="src/items.js"></script><script src="src/lookout.js"></script><script src="src/delivery.js"></script><script src="src/chapters.js"></script><script src="src/main.js"></script>
+<script src="src/hum.js"></script><script src="src/sound.js"></script><script src="src/progress.js"></script><script src="src/world.js"></script><script src="src/items.js"></script><script src="src/lookout.js"></script><script src="src/delivery.js"></script><script src="src/chapters.js"></script><script src="src/main.js"></script>
 <script>
 if(location.protocol==='file:')boot()
 else import('./node_modules/three/build/three.module.js').then(boot,()=>boot())

@@ -13,7 +13,7 @@ function stairs(g){
 function walk(g,x,z){
   for(const k of ['x','z']){
     const goal=k==='x'?x:z
-    for(let i=0;i<800&&Math.abs(goal-g[k])>.022;i++){
+    for(let i=0;i<1800&&Math.abs(goal-g[k])>.022;i++){
       const d=Math.sign(goal-g[k])
       g.steer(k==='x'?d:0,k==='z'?d:0,true)
       g.step()
@@ -61,7 +61,7 @@ test('Door round trip: peer through door, avoid cone, quiet parcel exchange, cli
  const g=start(.6)
  walk(g,.63,2.86);walk(g,.0,2.86);g.press(true);assert.ok(g.memories.has(3))
  g.press();tick(g,74);assert.equal(g.world.door,1)
- walk(g,0,3.93);walk(g,4.85,3.93)
+ walk(g,0,3.93);walk(g,12.85,3.93)
  assert.equal(g.action(),'parcel');g.press(true);g.press();g.press()
  assert.equal(g.route,'door');assert.equal(g.region,'hall')
  assert.ok(g.memories.has(1)&&g.memories.has(10))
@@ -95,4 +95,16 @@ test('A rider reply is single-use and can never force a particular route',()=>{
  tick(patient,800);tick(usual,800)
  assert.ok(patient.warmth>usual.warmth);assert.equal(usual.route,null)
  assert.equal(patient.route,null)
+})
+test('Door-side visit does not consume the protection control or respawn the order',()=>{
+ const g=new DeliveryNight(()=>.57)
+ g.goto('walk');g.ordered=true;g.x=4.9;g.z=4.8
+ assert.notEqual(g.action(),'parcel')
+ g.x=12.9;assert.equal(g.action(),'parcel')
+ g.press();g.press();assert.equal(g.stage,'return');assert.ok(g.extraBag)
+ g.x=16;g.z=4
+ assert.equal(g.action(),'neighbour');assert.equal(g.deliveryUI().primary,'递过袋子')
+ g.press(true);assert.ok(g.protect&&g.extraBag)
+ g.press();assert.ok(g.taken&&!g.extraBag&&g.protect)
+ g.x=12.9;assert.notEqual(g.action(),'parcel')
 })

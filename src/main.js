@@ -62,6 +62,7 @@ function boot(T){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const ms=n=>(Math.max(0,n)/60).toFixed(1)+' 秒'
  const set=(sel,val)=>{const el=$(sel);if(el.textContent!==val)el.textContent=val}
+ const hum=new HumGate()
  const lookout=new Lookout($('#lookout'))
  const start=$('#start')
  function activateAudio(){snd.start()}
@@ -109,7 +110,7 @@ function boot(T){
      return '<article class="'+(found?'found':'locked')+'"><button class="portrait p'+(chapter.portraits?.[i]??i)+'" aria-label="查看'+name+'的夜话" data-card="'+i+'" '+(found?'':'disabled')+'></button><div><small>'+name+'</small><h3>'+(found?title:'未收录')+'</h3>'+ (found?story:clue)+'</div></article>'
    }).join('')
    const back=[[playing?'继续潜行':'合上册子',resume]]
-   if(wasMic)back.push(['重新开麦',()=>mic(true)])
+   if(wasMic&&(!game.delivery||game.stage==='signal'))back.push(['重新开麦',()=>mic(true)])
    const tabs=progress.entries.map((e,i)=>'<button data-night="'+i+'" aria-pressed="'+(chapter===e)+'">'+e.label+'　'+e.cards.size+' / '+e.stories.length+'</button>').join('')
    const scores=progress.entries.map((e,i)=>'<button class="nightRow" data-night="'+i+'"><span>'+e.label+' · '+e.title+'</span><strong>'+e.best+' 分</strong><small>'+ (e.wins?'通关 '+e.wins+' 次　'+(e.stars?'★'.repeat(e.stars):'')+(e.fastest?'　最快 '+ms(e.fastest):''):'还没有通关')+'　夜话 '+e.cards.size+' / '+e.stories.length+'　›</small></button>').join('')
    const body=stats?'<div class="scores">'+scores+'</div>每夜只取最高分，刷新纪录时计入差额。':
@@ -193,7 +194,7 @@ function boot(T){
    game.steer(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),soft)
  }
  function clear(){
-   keys.clear();resetStick();fingers.clear()
+   hum.cancel(game);keys.clear();resetStick();fingers.clear()
    game?.steer(0,0)
    if(game)game.release(false)
    pointer=null;space=false;action.classList.remove('down')
@@ -252,7 +253,8 @@ function boot(T){
    clear()
    if(!mic)snd.stopMic()
    mode=mic?'mic':'manual'
-   resetView();snd.start();game=active.create();cam=null;lookout.full=false;$('#hud').classList.toggle('nightTwo',!!game.delivery);set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
+   resetView();snd.start();game=active.create();if(!game.delivery)game.world=new DormWorld();cam=null;lookout.full=false;$('#hud').classList.toggle('nightTwo',!!game.delivery);set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
+     if(id==='hum'&&mode==='mic'&&game.delivery)return
      if(id==='win'||id==='oops')snd.setScene('end')
      snd.play(id,game,id==='signalOK'?.19:0)
      if(id==='warn'&&game.warn.some(Boolean))snd.play('turn',game,.1)
@@ -268,7 +270,7 @@ function boot(T){
    const choices=[[playing?'继续潜行':'知道了',resume]]
    if(playing){
      choices.push(['声音设置',mixer],['选择关卡',choose],['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
-     if(wasMic)choices.push(['重新开麦',()=>mic(true)])
+     if(wasMic||game.delivery&&game.stage==='signal')choices.push([wasMic?'重新开麦':'开麦哼暗号',()=>mic(true)])
    }
    dialog('DORM 303   /   '+(game?active.label:'潜行指南'),help?'潜行指南':'夜深了，歇一会儿',
    (help&&game&&active.help?active.help:help?'<strong>呼噜响时动，室友翻身就停。</strong>\n金色节拍能盖住声音。按住慢撕、慢吃，轻点可抢时间。警觉满格就会吵醒室友。\n\n拖动画面旋转，滚轮或双指缩放，右键或双指平移，R 复位。移动方向跟随镜头。\nWASD 或方向键移动，Shift 潜行。摇杆轻推慢走，推满快走。梯上向下或向上，松开停住。靠近目标后空格或点击操作，按 E 选第二项。吹面时向上拖动或按 Shift 加力。Esc 暂停。\n\n真声模式下可用轻吹降温，其他操作仍用按键。手电扫窗时保持安静。':'')+
@@ -278,19 +280,27 @@ function boot(T){
    if(game&&!game.done&&!visible())interrupt()
  }
  async function mic(continuing=false){
+   const code=!!(continuing&&game?.delivery)
+   if(code&&game.stage!=='signal')return
    snd.setScene('calibrate')
    const id=++token
    const fallback=()=>{++token;snd.stopMic();mode='manual';continuing?resume():play()}
-   dialog('真声模式','麦克风校准','仅在本机分析音量，不录音、不上传。\n建议佩戴耳机，减少外放干扰。\n<strong id="level">请允许麦克风访问</strong>',[['改用手动模式',fallback],['主菜单',home]])
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+     const download=location.protocol==='file:'?'可在支持麦克风的浏览器中使用 localhost 或 HTTPS。':'<a class="offlineLink" href="303.html" download="303.html">下载离线版</a>，用浏览器打开后再试，或使用 HTTPS / localhost。'
+     dialog('真声模式','当前浏览器无法开麦',download+'<br>本局可继续用按键或触控。离线文件与局域网存档分开保存。',[['手动继续',fallback],['主菜单',home]])
+     return
+   }
+   dialog('真声模式',code?'校准轻哼':'麦克风校准','仅在本机分析音量与节奏，不录音、不上传。\n建议佩戴耳机，减少外放干扰。\n<strong id="level">请允许麦克风访问</strong>',[['改用手动模式',fallback],['主菜单',home]])
    try{
      const ok=await snd.calibrate(msg=>set('#level',msg),()=>{
        if(id===token){
          if(game)interrupt(false,'麦克风已断开。')
          else home()
        }
-     })
+     },code)
      if(ok&&id===token){
        mode='mic'
+       if(code)hum.awaitSilence=true
        if(continuing)resume();else play(true)
      }
    }catch(e){
@@ -318,7 +328,7 @@ function boot(T){
    const unlocked=won&&next&&!progress.available(next)
    if(unlocked)snd.play('unlock',null,1.45)
    const gain=progress.finish(active,g)
-   const again=()=>mode==='mic'?mic():play()
+   const again=()=>mode==='mic'&&!g.delivery?mic():play()
    dialog(won?'303 夜巡社   ·   '+active.label+'通过':'303 夜巡社   ·   违纪通报',won?g.ending:'被发现了！',
    (won?'<strong>'+'★'.repeat(g.stars)+'☆'.repeat(3-g.stars)+'　'+g.score+' 分</strong>'+(unlocked?'\n已解锁 · '+next.label+' '+next.title:'')+'\n个人积分 '+progress.total+'　'+(gain?'新纪录 +'+gain:'本夜最佳 '+active.best)+'\n'+active.result(g):g.reason)+
    '\n夜话册 '+active.cards.size+' / '+active.stories.length+'　　本夜遇见 '+g.memories.size+' 则\n用时 '+ms(g.time)+'　借声 '+g.covered+' 次　预警 '+g.warnings+' 次\n\n'+g.log.slice().reverse().join('\n'),[...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
@@ -331,16 +341,18 @@ function boot(T){
      pointer=e.pointerId;origin=e.clientY
      e.currentTarget.setPointerCapture(pointer)
    }
+   if(hum.active)hum.cancel(game)
    const reading=game.delivery&&!game.ordered
    game.press(secondary)
    if(reading&&game.ordered){
      const reply=mode=>()=>{game.reply(mode);resume()}
-     dialog('02:17   /   尾号 303','骑手发来消息','<div class="message">我在楼下了。走廊尽头放餐，还是老地方挂篮？<br>看见宿管了，回我个消息。</div>先回一句，出门后仍能换路。',[
+     dialog('02:17   /   尾号 303','骑手发来消息','<div class="message">我在楼下了。放在 304 和 305 之间的取餐架，还是老地方挂篮？<br>看见宿管了，回我个消息。</div>先回一句，出门后仍能换路。',[
        ['请别出声',reply('quiet')],['帮扶吊篮',reply('basket')],['先保温',reply('wait')]])
    }
  }
  function end(e,cancel=false){
    if(e&&e.pointerId!==pointer)return
+   if(hum.active)return
    pointer=null
    if(!paused&&game&&!game.done){
      game.release(!cancel)
@@ -367,8 +379,9 @@ function boot(T){
  document.addEventListener('keydown',e=>{
    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
    if(e.code==='KeyR')resetView()
+   if(e.code==='KeyM'&&game?.delivery&&!paused)lookout.full=!lookout.full
    if(e.code==='Escape'){
-     if(visible()&&!lost&&!game?.done){if($('#level'))home();else resume()}
+     if(visible()&&!lost&&!game?.done){if($('#level')){if(game?.delivery){++token;snd.stopMic();mode='manual';resume()}else home()}else resume()}
      else pause()
      return
    }
@@ -397,6 +410,11 @@ function boot(T){
  }
  $('#help').onclick=()=>interrupt(true)
  $('#pause').onclick=pause
+ $('#voiceCode').onclick=()=>{
+   if(!game?.delivery||game.stage!=='signal'||paused)return
+   if(mode==='mic'){hum.cancel(game);snd.stopMic();mode='manual';game.tip('麦克风已关闭，仍可用按键。')}
+   else mic(true)
+ }
  $('#mic').onclick=()=>{active=progress.entries[0];mic()}
  start.onclick=choose
  $('#full').hidden=!document.fullscreenEnabled
@@ -404,7 +422,7 @@ function boot(T){
  window.addEventListener('resize',()=>{resize();if(innerHeight>innerWidth)pause()})
  window.addEventListener('blur',pause)
  function suspend(){
-   if($('#level'))home();else pause()
+   if($('#level')){if(game?.delivery)interrupt(false,'校准已取消。');else home()}else pause()
    snd.stopMic()
    snd.ctx?.suspend().catch(()=>{})
  }
@@ -446,6 +464,11 @@ function boot(T){
    if(s==='lights'&&g.lightOff){button='藏好了';hint='脚步声越来越近…'}
    if(s==='friend'&&!g.food){button='等他睡着';hint='火腿肠给学长了，等他翻身吧'}
    const task=g.deliveryUI?.()
+   $('#voiceCode').hidden=!(g.delivery&&s==='signal')
+   if(g.delivery&&s==='signal'){
+     set('#voiceCode',mode==='mic'?'关麦 · '+Math.round(snd.level())+' dB':'开麦哼暗号')
+     if(mode==='mic')task.hint='呼噜时轻哼两短一长 · 每声之间停一下'
+   }
    if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
    $('#lookout').hidden=$('#kit').hidden=!g.delivery
    if(g.delivery){
@@ -552,7 +575,7 @@ function boot(T){
    if(!ripple.hidden){
      const [x,y]=E.project(d.cameraMatrix,foot.x,.035,foot.z)
      const pct=(game.time-foot.at)/24
-     ripple.style.cssText='left:'+x+'%;top:'+y+'%;opacity:'+(1-pct)+';width:'+((foot.soft?2:4.4)*(.3+pct)*orbit.scale)+'vw;border-color:'+(foot.soft?'#86f7d9':game.world.light?'#ff7659':'#ffcc65')
+     ripple.style.cssText='left:'+x+'%;top:'+y+'%;opacity:'+(1-pct)+';width:'+((foot.soft?2:4.4)*(.3+pct)*orbit.scale)+'vw;border-color:'+(foot.soft?'#86f7d9':game.world.lightAt(game.x)>.1?'#ff7659':'#ffcc65')
    }
    mint.hidden=game?.delivery||s!=='walk'||game.mint||game.done
    if(!mint.hidden){
@@ -580,7 +603,10 @@ function boot(T){
      const note=routeUI?routeUI.pointLabel:{walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
      if(note||off){
        cue.hidden=false
-       cue.textContent=off?'目标在画外 · 复位视角':note
+       const dx=point[0]-game.x
+       cue.textContent=off&&game.delivery&&game.region==='hall'&&Math.abs(dx)>2
+         ?(dx<0?'← ':'→ ')+note+' · '+Math.abs(dx).toFixed(1)+' m'
+         :off?'目标在画外 · 复位视角':note
        cue.style.left=Math.min(81,Math.max(19,x+(s==='walk'||x>56?12:-12)))+'%'
        cue.style.top=Math.min(65,Math.max(20,y+3))+'%'
      }
@@ -604,7 +630,16 @@ function boot(T){
        acc+=Math.min(.15,dt)
        steer()
        const input=snd.level()
-       while(acc>=1/60&&!game.done){game.step(input);acc-=1/60}
+       const hearing=game.delivery&&game.stage==='signal'&&mode==='mic'
+       const voiced=hearing&&input>4&&snd.samples&&HumGate.voiced(snd.samples,snd.ctx.sampleRate)
+       while(acc>=1/60&&!game.done){
+         if(!game.delivery)game.world.ambientStep()
+         if(hearing)hum.tick(game,input,voiced)
+         game.step(game.delivery?0:input);acc-=1/60
+       }
+       if(game.delivery&&mode==='mic'&&game.stage!=='signal'){
+         hum.cancel(game);snd.stopMic();mode='manual'
+       }
        if(game.done)finish()
        else hud()
      }

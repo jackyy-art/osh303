@@ -102,7 +102,41 @@ function build(generate){
    }
  }
  generate({mark,lock,recline,box,ball,rod,line,part:(id,fn)=>{const old=joint;joint=id;fn();joint=old},lit:(e,fn)=>{const old=glow;glow=e;fn();glow=old}})
- return {vertices:new Float32Array(pos),indices:new Uint32Array(indices)}
+ // Static dorm, free actors and seven separately culled facade bays share a
+ // single vertex stream. Only the index ranges change on camera movement.
+ const mobile=new Set([9,10,11,29,33,34,48,57,70,71,82])
+ const groups=Array.from({length:9},()=>[])
+ for(let i=0;i<indices.length;i+=3){
+   const id=pos[indices[i]*11+9]
+   const slot=mobile.has(id)?0:id>=74&&id<=80?id-72:id===81?7:1
+   groups[slot].push(indices[i],indices[i+1],indices[i+2])
+ }
+ const ordered=new Uint32Array(indices.length),ranges=[]
+ let start=0
+ groups.forEach((group,slot)=>{
+   if(!group.length)return
+   const bay=slot-5
+   const bounds=slot===0?null:slot===1?[0,1.9,0,4.6,2.6,6.28]:
+      [bay*8+(Math.abs(bay)===3?Math.sign(bay)*1.85:0),1,1.35,Math.abs(bay)===3?5.96:4.07,2.55,4.85]
+   ordered.set(group,start)
+   ranges.push({start,count:group.length,bounds,slot})
+   start+=group.length
+ })
+ return {vertices:new Float32Array(pos),indices:ordered,ranges}
+}
+// Conservative box / homogeneous clip-plane test. Includes the optical
+// pan and zoom applied after camera(), including a small outline margin.
+function visibleRanges(mesh,m){
+ return mesh.ranges.filter(({bounds})=>{
+   if(!bounds)return true
+   const [x,y,z,w,h,d]=bounds
+   for(let a=0;a<3;a++)for(let sign=-1;sign<=1;sign+=2){
+     const A=1.012*m[3]+sign*m[a],B=1.012*m[7]+sign*m[4+a],C=1.012*m[11]+sign*m[8+a]
+     const D=1.012*m[15]+sign*m[12+a]
+     if(A*x+B*y+C*z+D+abs(A)*w+abs(B)*h+abs(C)*d<0)return false
+   }
+   return true
+ })
 }
 // Camera uses a perspective projection, with an optical shift for the menu and HUD.
 function camera([x,y,z,yaw,pitch,height,sx,sy],ratio){
@@ -126,7 +160,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 pigment;
 layout(location=3) in vec2 motion;
 uniform mat4 cameraMatrix;
-uniform vec4 shift[74],pivot[74];
+uniform vec4 shift[84],pivot[84];
 uniform vec2 outline;
 out vec3 P,N,C;
 out float E;
@@ -174,6 +208,18 @@ void main(){
    N.xz=turn*N.xz;
  }
  if(id==29||id==33||id==34){
+   if(id==29){
+     // Head checks the landing before the shoulders and flashlight turn.
+     float look=shift[68].z*smoothstep(1.43,1.6,position.y);
+     mat2 scan=mat2(cos(look),-sin(look),sin(look),cos(look));
+     vec2 neck=vec2(0.,4.24)+shift[29].xz;
+     P.xz=neck+scan*(P.xz-neck);
+     N.xz=scan*N.xz;
+     if(position.x<-.26&&position.y<1.41){
+       float swing=shift[68].w*(1.-smoothstep(.94,1.42,position.y));
+       P.z+=swing;P.y+=abs(swing)*.37;
+     }
+   }
    float yaw=shift[68].x;
    mat2 turn=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
    vec2 center=vec2(0.,4.24)+shift[29].xz;
@@ -201,6 +247,7 @@ const fragment=`precision highp float;
 in vec3 P,N,C;
 in float E;
 uniform vec4 event,patrol,sight;
+uniform vec4 hallL,hallR;
 bool cover(vec2 origin,vec2 delta,float x){
  vec2 offset=vec2(x,4.42)-origin;
  vec2 inv=1./mix(delta,vec2(.00001),lessThan(abs(delta),vec2(.00001)));
@@ -231,13 +278,24 @@ void main(){
  light+=event.w*vec3(.56,.77,.98)*exp(-sq((P.x-event.z)*1.14));
  float beam=0.;
  if(sight.x>0.){
-   light+=lamp(vec3(-1.04,1.76,3.74),n,vec3(2.1,1.25,.46)*sight.z,2.45);
+   int section=clamp(int(floor((P.x+28.)/8.)),0,6);
+   float strength=section<4?hallL[section]:hallR[section-4];
+   float center=float(section-3)*8.;
+   vec3 socket=vec3(center-1.04,section==3?1.39:2.54,3.77);
+   light+=lamp(socket,n,vec3(2.1,1.25,.46)*strength,2.45);
+   if(abs(P.x)>4.4&&P.z<3.9){
+     light+=lamp(vec3(center+2.4,1.97,3.95),n,vec3(.62,.39,.12),1.16);
+     light+=lamp(vec3(center-.35,1.63,-2.2),n,section%2==0?vec3(.42,.55,.91):vec3(.98,.49,.17),1.6);
+   }
    light+=lamp(vec3(.16,2.55,-5.01),n,vec3(.25,.57,.88),1.88);
    if(P.z>=2.25){
      vec2 d=P.xz-patrol.xy;
      float dist=max(.001,length(d)),facing=dot(d/dist,patrol.zw);
      bool through=P.z>=3.5||(sight.w>=.75&&abs(patrol.x+d.x*(3.5-patrol.y)/d.y)<=.8);
-     if(through&&dist<sight.x&&!cover(patrol.xy,d,-2.4)&&!cover(patrol.xy,d,2.35)){
+     if(through&&dist<sight.x&&!cover(patrol.xy,d,-2.4)&&!cover(patrol.xy,d,2.35)&&
+        !cover(patrol.xy,d,center+(center<0.?-2.4:2.35))&&
+        !cover(patrol.xy,d,center+8.+(center+8.<0.?-2.4:2.35))&&
+        !cover(patrol.xy,d,center-8.+(center-8.<0.?-2.4:2.35))){
        float edge=smoothstep(sight.y-.015,sight.y+.012,facing);
        beam=max(edge,1.-smoothstep(.47,.51,dist))*(1.-smoothstep(sight.x-.14,sight.x,dist));
        beam*=1.-smoothstep(1.15,1.67,P.y);
@@ -247,6 +305,10 @@ void main(){
  }
  float ao=1.;
  if(P.y<.09 && P.y>-.07){
+   if(P.z>3.5){
+     vec2 shade=(P.xz-patrol.xy)*vec2(1.99,3.41);
+     ao-=.34*exp(-dot(shade,shade));
+   }
    ao*=.97-.34*smoothstep(1.76,2.58,abs(P.x))-.18*smoothstep(1.6,2.78,-P.z);
    ao-=.32*pool((P-vec3(.0,0.,-1.02))*vec3(2.1,0.,2.1));
  }
@@ -287,12 +349,22 @@ void main(){
  result+=smoothstep(.959,.975,dot(n,normalize(vec3(.38,.88,.25))))*vec3(.22,.185,.135);
  result=mix(result,C*1.14,min(E,1.));
  result+=max(E-1.,0.)*C*.2;
+ // Desaturate neighbouring rooms while 303 remains the focal point.
+ if(sight.x>0.){
+   float peripheral=smoothstep(4.28,6.36,abs(P.x))*(1.-smoothstep(3.1,4.,P.z));
+   result=mix(result,result*vec3(.48,.58,.74),peripheral*.84);
+   if(P.z>3.66&&P.z<3.91&&P.y>2.45&&P.y<2.64&&abs(P.x)>4.){
+     int bay=clamp(int(floor((P.x+28.)/8.)),0,6);
+     float power=bay<4?hallL[bay]:hallR[bay-4];
+     if(abs(P.x-8.*float(bay-3)+.985)<.18)result=mix(vec3(.26,.32,.39),vec3(1.,.89,.47),power);
+   }
+ }
  result+=vec3(.32,.239,.067)*beam;
  frag=vec4(result,1.);
 }`
 function render(canvas,mesh,T){
  const stride=44
- const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(74*4),pivot:new Float32Array(74*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4)}
+ const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(84*4),pivot:new Float32Array(84*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4),hallL:new Float32Array(4),hallR:new Float32Array(4)}
  const attrs=['position','normal','pigment','motion']
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
  if(!gl)throw new Error('WebGL 2 不可用')
@@ -307,14 +379,17 @@ function render(canvas,mesh,T){
    material.uniforms.outline={value:new T.Vector2()}
    const stroke=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:vertex,fragmentShader:fragment,side:T.BackSide,
      uniforms:{...material.uniforms,outline:{value:new T.Vector2()}}})
-   const hull=new T.Mesh(geometry,stroke)
+   const hull=new T.Mesh(geometry,[stroke])
    hull.frustumCulled=false
    hull.renderOrder=1
-   const model=new T.Mesh(geometry,material)
+   const model=new T.Mesh(geometry,[material])
    model.frustumCulled=false
    const scene=new T.Scene(),cam=new T.Camera()
    scene.add(model,hull)
-   return {data,draw(){stroke.uniforms.outline.value.set(2.6/canvas.width,2.6/canvas.height);renderer.setViewport(0,0,canvas.width,canvas.height);renderer.render(scene,cam)}}
+   return {data,draw(){
+     geometry.clearGroups()
+     for(const range of visibleRanges(mesh,data.cameraMatrix))geometry.addGroup(range.start,range.count,0)
+     stroke.uniforms.outline.value.set(2.6/canvas.width,2.6/canvas.height);renderer.setViewport(0,0,canvas.width,canvas.height);renderer.render(scene,cam)}}
  }
  const program=gl.createProgram()
  for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -337,14 +412,16 @@ function render(canvas,mesh,T){
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.uniformMatrix4fv(u[0],false,data.cameraMatrix)
    gl.uniform4fv(u[1],data.shift);gl.uniform4fv(u[2],data.pivot);gl.uniform4fv(u[3],data.event);gl.uniform4fv(u[4],data.patrol);gl.uniform4fv(u[5],data.sight)
+   gl.uniform4fv(u[6],data.hallL);gl.uniform4fv(u[7],data.hallR)
+   const active=visibleRanges(mesh,data.cameraMatrix)
    gl.uniform2f(outline,0,0)
-   gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_INT,0)
+   for(const range of active)gl.drawElements(gl.TRIANGLES,range.count,gl.UNSIGNED_INT,range.start*4)
    gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)
    gl.uniform2f(outline,2.6/canvas.width,2.6/canvas.height)
-   gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_INT,0)
+   for(const range of active)gl.drawElements(gl.TRIANGLES,range.count,gl.UNSIGNED_INT,range.start*4)
    gl.disable(gl.CULL_FACE)
  }}
 }
-return {build,camera,project,render,vertex,fragment}
+return {build,camera,project,render,vertex,fragment,visibleRanges}
 })()
 if(typeof module!=='undefined')module.exports=DormEngine

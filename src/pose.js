@@ -1,7 +1,21 @@
+// Both the 3D model and the floor plan follow the inspection choreography.
+function visibleGuard(g,s=g.stage){
+ if(s!=='lights'&&s!=='sweep')return g.world?.guard
+ const a=Math.min(1,g.age/(s==='lights'?(g.ally?180:120):180))
+ return {x:s==='lights'?-4+4*a:4.3*a,z:5.27,
+   angle:Math.PI+(s==='sweep'?1.31*Math.sin(a*4.12):.54),state:'inspect',
+   range:4.58,half:.69,walking:true}
+}
 function viewFor(stage,ratio,g){
- if(g?.delivery)return [0,1.11,.26,-.082,.918,Math.max(15.25,18.49/ratio),0,.057]
+ if(g?.delivery){
+   const k=Math.min(1,Math.max(0,(g.z-3.02)/.86))
+   const hall=k*k*(3-2*k)
+   // A smooth rail through the doorway. No abrupt camera cut at a bay boundary.
+   return [g.x*hall,1.11-.15*hall,.26+3.81*hall,-.082,.918-.284*hall,
+     Math.max(15.25-6.48*hall,(18.49-4.96*hall)/ratio),0,.057+.017*hall]
+ }
  if(stage==='title')return [0,1.94,.04,.263,.46,Math.max(10.32,17.8/ratio),.327,.01]
- return [0,1.26,.56,-.08,.68,Math.max(10.1,12.65/ratio),0,.12]
+ return [0,1.25,1.06,-.08,.68,Math.max(12.65,16.55/ratio),0,.073]
 }
 // Optical zoom keeps the camera outside the room and preserves depth clipping.
 class Orbit {
@@ -38,6 +52,8 @@ function pose(data,g,t){
  data.pivot.fill(0)
  data.patrol?.fill(0)
  data.sight?.fill(0)
+ data.hallL?.fill(0)
+ data.hallR?.fill(0)
  for(let i=0;i<48;i++)move(i)
  // Clear the extra delivery joints on every frame, including title and
  // chapter changes. Original 48-joint data may still be used for night one.
@@ -56,7 +72,9 @@ function pose(data,g,t){
    const twitch=g?.rustle===i&&g.rustleTicks?Math.sin(Math.PI*g.rustleTicks/38)**2:0
    move(i+1,0,awake?.142+.039*sin((7+i)*t):breath*.61+.061*twitch)
    pivot(i+1,i%2?3.15:-3.15,2.68,0,awake?(i===1?.24:-.27)+.06*sin(t*6):.034*sin(t+i)+(i===1?-.13:.13)*twitch)
-   move(i+4,0,breath)
+   const roll=awake?.064*sin(t*3+i):.021*twitch
+   move(i+4,roll,breath+Math.abs(roll)*.7)
+   pivot(i+4,i===1?3.15:-3.15,2.46,0,roll)
  }
  if(guard){move(8,.16,-.79,.13,.82);pivot(8,2.87,2.54,1.02,0)}
  else if(!title&&s!=='stairs'&&s!=='climb'||s==='climb'||s==='stairs'&&g.ladder>0)hide(8)
@@ -69,6 +87,10 @@ function pose(data,g,t){
    const swing=floor?g.stride:g.ladder*Math.PI
    const lift=g.walking?.155:0
    data.shift[47*4+1]=lift*sin(swing)*.54
+   const grip=floor?0:cooking?(g.held?.76:.25):.92
+   const arc=floor?lift*2.81:!cooking?.45:g.held?.19:0
+   move(70,grip+arc*sin(swing+t*(cooking?5:0)))
+   move(71,grip-arc*sin(swing+t*(cooking?5:0)))
    for(let i=9;i<=11;i++){
      const step=Math.sin(swing+i*Math.PI)
      move(i,cooking?-.63:floor?g.x-1.28:.18+height*.12,height+(i===9?.025*Math.abs(step):lift*Math.max(0,step))-(floor&&g.soft?.09:0),cooking?-3.54:floor?g.z-2.52:0)
@@ -126,20 +148,45 @@ function pose(data,g,t){
  if(!g?.ally)hide(39)
  if(s!=='cat')hide(40)
  else pivot(40,.45,1.93,0,sin(t*(g.pounce?12:4))*.48)
- if(!guard){hide(28);hide(29);hide(33);hide(34)}
- else {
-   pivot(29,.0,1.1,0,.046*sin(t*6))
-   move(29,data.event[2],.054*Math.abs(sin(t*9)))
-   for(let i=33;i<=34;i++)move(i,data.event[2]+.125*sin(t*9+i*Math.PI),.11*Math.max(0,sin(t*9+i*Math.PI+1.57)))
+ for(const id of [28,29,33,34])hide(id)
+ const world=g?.world||{}
+ if(g){
+   for(const id of [50,56,74,75,76,77,78,79,80])move(id)
+   // The first night has an ambient patrol. The final scripted inspection
+   // takes over on both nights without changing its timing or fail conditions.
+   const h=visibleGuard(g,s)
+   const lamps=world.lights||[0,0,0,world.light||0,0,0,0]
+   const light=guard?1:lamps[3]
+   data.hallL?.set([lamps[0],lamps[1],lamps[2],light])
+   data.hallR?.set([lamps[4],lamps[5],lamps[6],0])
+   move(51,-1.045,1.386,3.53,.39+.93*light)
+   const who=g.visiting||(world.visitor>0?304:0)
+   if(who&&who!==303){
+     const x=(who-303)*8,open=g.visiting?1:world.visitor
+     const bob=.036*sin(t*4),z=-.95*(1-open)
+     move(57,x,bob,z)
+     move(82,x,bob,z)
+     pivot(82,.373,1.063,3.966,(g.greeting?.53:.17)*sin(t*8))
+   }
+   if(h){
+     const yaw=h.angle,clock=guard?g.age:world.clock
+     data.patrol?.set([h.x,h.z,sin(yaw),Math.cos(yaw)])
+     data.sight?.set([h.range,Math.cos(h.half),light,world.door||0])
+     const walk=h.walking??(h.state==='patrol'||h.state==='inspect')
+     const stride=walk?sin(clock*.136):0
+     const scan=walk?.085*sin(clock*.071):h.state==='listen'?.38*sin(clock*.104):.23*sin(clock*.065)
+     move(68,yaw,1.49*(world.door||0),scan,-.197*stride)
+     move(29,h.x,.045*Math.abs(stride)+(walk?0:.016*sin(t*3)),h.z-4.24)
+     pivot(29,0,1.1,4.24,h.state==='listen'?.112:.026*stride)
+     for(const i of [33,34]){
+       const step=(i===33?1:-1)*stride
+       move(i,h.x,.103*Math.max(0,step),h.z-4.24+.194*step)
+     }
+   }
  }
  if(g?.delivery){
-   hide(28)
    for(const id of [12,13,14,15,16,17,30,54])hide(id)
-   for(const id of [50,52,55,56])move(id)
-   const world=g.world||{},light=world.light||0
-   // The closing inspection has its own clock after free movement stops.
-   const h=guard&&world.guard?{...world.guard,x:s==='lights'?world.guard.x*(1-a):4.3*a,
-     angle:Math.PI+(s==='sweep'?1.47*sin(a*4.12):.54),state:'inspect'}:world.guard
+   for(const id of [52,55,81])move(id)
    const has=k=>g.items?.has?.(k)
    for(const [i,k] of ['towel','clip','snack','ear','quilt','strap','fan','tissue'].entries()){
      if(!has(k))move(60+i)
@@ -149,21 +196,6 @@ function pose(data,g,t){
    move(73)
    pivot(73,-1.4,.517,1.371,has('fan')?t*11:0)
    if(!g.sock)move(58)
-   if(world.visitor>0)move(57,0,-.09*(1-world.visitor),-.85*(1-world.visitor))
-   move(51,-1.045,1.386,3.53,.39+.93*light)
-   move(68,h?.angle||0,1.49*(world.door||0))
-   if(h){
-     const yaw=h.angle
-     data.patrol?.set([h.x,h.z,sin(yaw),Math.cos(yaw)])
-     data.sight?.set([h.range,Math.cos(h.half),light,world.door])
-     const stride=(h.state==='patrol'||h.state==='inspect')?sin((guard?g.age:world.clock||0)*.153):0
-     move(29,h.x,.045*Math.abs(stride),h.z-4.24)
-     pivot(29,0,1.1,4.24,(h.state==='listen'?.088:.025)*sin(4*t))
-     for(const i of [33,34]){
-       const step=(i===33?1:-1)*stride
-       move(i,h.x,.103*Math.max(0,step),h.z-4.24+.194*step)
-     }
-   }
    if(g.items&&Number.isFinite(g.items.catX)&&Number.isFinite(g.items.catZ)){
      for(const id of [19,27,40,46]){
        pivot(id,.21,1.54,-2.692,id===40?.19*sin(4*t):0)
@@ -193,7 +225,7 @@ function pose(data,g,t){
        move(48,g.x+dx*Math.cos(face)+dz*sin(face),.29-crouch+(g.protect?.193:.035*walk),g.z-dx*sin(face)+dz*Math.cos(face),.78)
      }
    }
-   if(!g.taken&&g.route!=='basket')move(48,4.9,.149,4.8)
+   if(!g.taken&&g.route!=='basket')move(48,12.9,.149,4.8)
    const y=.095+1.197*Math.min(1,g.lift||0),x=g.swing||0
    const drop=2.78-y-.806
    const length=Math.hypot(x,drop)

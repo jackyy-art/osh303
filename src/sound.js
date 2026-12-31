@@ -106,16 +106,20 @@ class Sound {
     const cue=['warn','safe','keys','snore','win','oops','story','unlock','dangerPing','ready','signalOK'].includes(id)
     const vol={snore:.74,keys:.92,tap:.31,stepRug:.41,stepSoft:.29,stepWood:.5,ladder:.52,cat:.35,hum:.31,story:.46,warn:.58,ready:.39,dangerPing:.41,turn:.59,select:.42,safe:.35,signalOK:.31,phone:.36,thunder:.53,truck:.5}
     const pos={snore:.53,cat:-.28,scratch:-.32,keys:-.46,door:-.23,slipper:.44,turn:[-.52,.53,-.48][game?.warn?.findIndex(Boolean)]}
-    const pan=pos[id]??Math.max(-.5,Math.min(.5,(game?.x||0)*.24))
+    const patrol=id==='patrolStep'
+    const dx=(game?.world?.guard.x??0)-(game?.x??0)
+    const pan=patrol?Math.max(-.92,Math.min(.92,dx/7)):pos[id]??Math.max(-.5,Math.min(.5,(game?.x||0)*.24))
     const span=id==='snore'&&game?(game.stop-36)/60:0
     if(['snore','keys','warn','dangerPing','phone'].includes(id))this.duck=t+(span||1.2)
-    const b=await this.load(id)
+    const b=await this.load(patrol?'stepWood':id)
     if(!b||(scene!==this.scene&&!['tap','select','back'].includes(id))||this.muted||c.currentTime-t>.38)return
     const src=c.createBufferSource(),g=c.createGain()
     src.key=id;src.buffer=b
     const vary=/^(step|ladder|slurp|tear|rope|door|turn|pat|hum)/.test(id)
     src.playbackRate.value=span?b.duration/span:vary?.95+Math.random()*.1:1
-    g.gain.value=vol[id]??.64
+    if(patrol)src.playbackRate.value=.74
+    g.gain.value=patrol?(game.region==='hall'?.57:.21)/(1+.13*dx*dx):vol[id]??.64
+    if(this.analyser&&game?.delivery)g.gain.value*=.22
     src.connect(g)
     const dest=this.buses[cue?'cues':'fx']
     if(c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(dest)}
@@ -134,7 +138,10 @@ class Sound {
     const hands=g.held&&s==='water'?'pour':s==='cool'&&g.blow>0?'blow':null
     this.loop('hands',hands,'fx',hands==='blow'?.23+.24*g.blow:.47,.019)
     if(g.world){
-      if(g.world.guard.state==='listen'&&p.guard!=='listen')this.play('keys',g)
+      const h=g.world.guard,distance=Math.abs(h.x-g.x)
+      const stride=Math.floor(g.world.clock/32)
+      if(distance<9&&s!=='lights'&&s!=='sweep'&&p.stride!==undefined&&p.stride!==stride&&Math.abs(h.x-p.guardX)>.0001)this.play('patrolStep',g)
+      if(distance<8&&h.state==='listen'&&p.guard!=='listen')this.play('keys',g)
 
 
     }
@@ -154,7 +161,7 @@ class Sound {
     const duck=threat?.22:this.ctx.currentTime<this.duck?.37:1
     const mix=duck*this.levels.music*(this.analyser?.18:1)
     if(p.mix!==mix)this.gain(this.buses.music,mix,mix<p.mix?.035:.32)
-    this.previous={s,time:g.time,guard:g.world?.guard.state,visitor:g.world?.visitor,temp:g.temp,alert:g.warn.some(Boolean),high:risk>.75,held:g.held,food:g.food,mint:g.mint,taken:g.taken,mix}
+    this.previous={s,stride:Math.floor((g.world?.clock||0)/32),guardX:g.world?.guard.x,time:g.time,guard:g.world?.guard.state,visitor:g.world?.visitor,temp:g.temp,alert:g.warn.some(Boolean),high:risk>.75,held:g.held,food:g.food,mint:g.mint,taken:g.taken,mix}
   }
   stopMic(){
     ++this.token
@@ -162,7 +169,7 @@ class Sound {
     this.input?.disconnect()
     this.stream=this.input=this.analyser=null
   }
-  async calibrate(update,lost){
+  async calibrate(update,lost,hum=false){
     this.stopMic()
     this.start()
     const token=this.token
@@ -190,11 +197,11 @@ class Sound {
     this.floor=levels.sort((a,b)=>a-b)[30]
     for(let i=0;i<80;i++){
       if(this.token!==token)return false
-      update('现在请对麦克风轻吹一下')
-      if(this.level()>=6)return true
+      update(hum?'现在轻哼一声「嗯」':'现在请对麦克风轻吹一下')
+      if(this.level()>=(hum?8:6)&&(!hum||HumGate.voiced(this.samples,this.ctx.sampleRate)))return true
       await new Promise(r=>setTimeout(r,50))
     }
-    throw Error('未识别到轻吹，请检查设备或使用手动模式。')
+    throw Error(hum?'未听到稳定的哼声，请重试或手动继续。':'未识别到轻吹，请检查设备或使用手动模式。')
   }
   db(){
     this.analyser.getFloatTimeDomainData(this.samples)

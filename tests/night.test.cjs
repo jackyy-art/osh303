@@ -104,7 +104,7 @@ test('scene data, poses and camera have finite coordinates',()=>{
  assert.ok(m.indices.length/3 <110000)
  for(const stage of ['title','stairs','tear','water','window','cool','calm','cat','eat','friend','crush','climb','lights','sweep']){
    const g=new Night(()=>.6);g.goto(stage)
-   const d={pivot:new Float32Array(74*4),shift:new Float32Array(74*4),event:new Float32Array(4)}
+   const d={pivot:new Float32Array(84*4),shift:new Float32Array(84*4),event:new Float32Array(4)}
    pose(d,stage==='title'?null:g,1)
    assert.ok(Object.values(d).every(a=>a.every(Number.isFinite)))
    for(const ratio of [1.33,1.78,2.18])assert.ok(E.camera(viewFor(stage,ratio),ratio).every(Number.isFinite))
@@ -113,7 +113,7 @@ test('scene data, poses and camera have finite coordinates',()=>{
 test('delivery rig tracks the flashlight, door, rope and chapter reset',()=>{
  const E=require('../src/engine'),{pose,viewFor}=require('../src/pose')
  const g=new (require('../src/delivery'))(()=>.6)
- const d={pivot:new Float32Array(74*4),shift:new Float32Array(74*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4)}
+ const d={pivot:new Float32Array(84*4),shift:new Float32Array(84*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4)}
  g.world.door=1
  g.world.visitor=.82
  g.swing=.59;g.haulFrames=230;g.route='basket'
@@ -141,6 +141,47 @@ test('delivery rig tracks the flashlight, door, rope and chapter reset',()=>{
  assert.equal(d.sight[0],0)
  assert.equal(d.shift[55*4+3],0)
  assert.equal(d.shift[54*4+3],1)
+})
+test('gallery rail, indexed bay culling, seven lamps and ambient guard stay in sync',()=>{
+ const E=require('../src/engine'),{pose,viewFor}=require('../src/pose')
+ const mesh=E.build(require('../src/dorm'))
+ assert.equal(mesh.ranges.reduce((sum,r)=>sum+r.count,0),mesh.indices.length)
+ for(const [i,r] of mesh.ranges.entries()){
+   assert.equal(r.start,i?mesh.ranges[i-1].start+mesh.ranges[i-1].count:0)
+   assert.equal(r.count%3,0)
+ }
+ const g=new (require('../src/delivery'))(()=>.6)
+ g.stage='walk'
+ for(const aspect of [1.33,1.78,2.18])for(const x of [-29,-24,-16,-8,0,8,16,24,29]){
+   g.x=x;g.z=3.91
+   const m=E.camera(viewFor(g.stage,aspect,g),aspect)
+   const [left,top]=E.project(m,x,1,g.z)
+   assert.ok(left>42&&left<58&&top>30&&top<67)
+   const active=E.visibleRanges(mesh,m)
+   assert.ok(active.some(r=>r.slot===g.world.section(x)+2))
+   assert.ok(active.every(r=>r.slot!==(x>=0?2:8)))
+   if(Math.abs(x)>25){
+     assert.ok(active.every(r=>r.slot!==1))
+     assert.ok(active.reduce((sum,r)=>sum+r.count,0)<mesh.indices.length*.35)
+   }
+ }
+ const d={pivot:new Float32Array(84*4),shift:new Float32Array(84*4),event:new Float32Array(4),
+   patrol:new Float32Array(4),sight:new Float32Array(4),hallL:new Float32Array(4),hallR:new Float32Array(4)}
+ const first=new Night(()=>.6)
+ first.world=g.world
+ first.world.lights=[0,1,0,0,1,1,0]
+ pose(d,first,1)
+ assert.deepEqual([...d.hallL,...d.hallR],[0,1,0,0,1,1,0,0])
+ assert.equal(d.shift[29*4+3],1)
+ assert.equal(d.shift[55*4+3],0)
+ for(let i=74;i<=80;i++)assert.equal(d.shift[i*4+3],1)
+ g.visiting=305;g.greeting=35
+ pose(d,g,1)
+ assert.equal(d.shift[57*4],16)
+ assert.equal(d.shift[82*4],16)
+ pose(d,null,0)
+ assert.equal(d.shift[77*4+3],0)
+ assert.equal(d.sight[0],0)
 })
 test('HTTP handler only serves game files and blocks traversal',async()=>{
  const {serve}=await import('../tools/server.mjs')
