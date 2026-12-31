@@ -3,13 +3,16 @@
 class Lookout {
  constructor(canvas){
   this.el=canvas;this.ctx=canvas.getContext('2d');this.full=false
-  canvas.onclick=()=>{this.full=!this.full}
+  canvas.onclick=()=>{this.full=!this.full;canvas.blur()}
+  canvas.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)canvas.click()}
+  }
  }
  draw(g,flat){
   const w=g.world,h=visibleGuard(g),full=flat||this.full
   if(this.last===g&&this.expanded===full&&g.time-this.tick<4&&g.stage===this.stage)return
   this.last=g;this.tick=g.time;this.expanded=full;this.stage=g.stage
-  const el=this.el,c=this.ctx,W=840,H=full?566:256
+  const el=this.el,c=this.ctx,W=840,H=full?514:199
   el.classList.toggle('expanded',full)
   if(el.width!==W||el.height!==H){el.width=W;el.height=H}
   c.fillStyle='#0c172e';c.fillRect(0,0,W,H)
@@ -20,14 +23,36 @@ class Lookout {
   }
   const mint='#86f7ce',gold='#ffd06b',red='#ff886a',ink='#0c172e'
   const status=['lights','sweep'].includes(g.stage)?'查寝':w.checkingDoor?'查门':({observe:'驻足',patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索'})[h.state]
-  text('3F  /  '+status,24,42,w.exposure?red:mint,35)
-  text(w.exposure?'暴露 '+Math.ceil(100*w.exposure)+'%':w.hidden?'掩体后':g.region==='hall'?'近 '+(300+w.section(g.x))+' 室':g.region==='balcony'?'303 阳台':'303 室',420,42,w.exposure?red:'#d4e4ff',32,'center')
-  text(full?'收起  −':'全层  ＋',817,42,mint,32,'right')
+  const icon=(path,x,y,color,size=38)=>{
+   c.save();c.translate(x-size/2,y-size/2);c.scale(size/24,size/24)
+   c.strokeStyle=color;c.lineWidth=2.25;c.lineCap=c.lineJoin='round'
+   c.stroke(new Path2D(path));c.restore()
+  }
+  const eye='M2 12Q12 -2 22 12Q12 26 2 12ZM15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12'
+  const duty={
+   巡逻:'M3 8H20L15 3M21 16H4L9 21',
+   驻足:'M7 4V20M17 4V20',
+   倾听:'M5 10a7 7 0 1 1 12 5c-3 3-2 7-7 7-2 0-3-1-3-3M9 10a3 3 0 1 1 5 2l-2 3',
+   搜索:'M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10',
+   调查:eye,查寝:eye,查门:'M4 21V3H19V21ZM14 12H15'
+  }
+  el.setAttribute('aria-expanded',String(full))
+  el.title='3F · '+status+' · '+(w.caughtSight?'暴露':w.hidden?'掩体后':'宿管 '+Math.abs(h.x-g.x).toFixed(1)+' m')+(flat?'':' · M 切换地图')
+  el.setAttribute('aria-label',el.title)
+  text('3F',22,44,mint,38)
+  icon(duty[status]||eye,110,29,red,39)
+  text((h.x<g.x?'◀ ':'▶ ')+Math.abs(h.x-g.x).toFixed(1)+' m',150,41,red,32)
+  if(w.exposure||w.hidden){
+    icon(w.exposure?eye:'M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6Z',448,29,w.exposure?red:mint)
+    if(w.exposure){rect(482,24,200,10,'#4c3745');rect(482,24,200*w.exposure,10,red)}
+  }
+  if(g.reunion&&g.phase==='guide')icon('M4 10V19L12 22L20 19V10M4 7L12 10L20 7L12 4ZM4 7L1 11L9 14L12 10L15 14L23 11L20 7M12 10V22',383,29,gold,46)
+  if(!flat)icon(full?'M3 9H9V3M15 3V9H21M3 15H9V21M15 21V15H21':'M3 9V3H9M15 3H21V9M3 15V21H9M15 21H21V15',800,29,mint,40)
   const X=x=>420+13.2*x
   for(let i=0;i<7;i++){
    const x=X(8*(i-3))
-   rect(x-50,59,100,55,i===3?'#2b625c':'#253657')
-   text(300+i,x,98,i===3?mint:'#cfdbed',32,'center')
+   rect(x-50,59,100,55,i===w.section(g.x)?'#2b625c':'#253657')
+   text(300+i,x,98,i===w.section(g.x)?mint:'#cfdbed',32,'center')
    rect(x-17,111,34,6,i===3&&w.door>.74?mint:'#8e9fbc')
    rect(x-52.8,122,106,full?47:72,'#273952')
    const brightness=i===3&&status==='查寝'?1:w.lights[i]
@@ -36,17 +61,26 @@ class Lookout {
   for(const xx of [8,782])for(let n=0;n<5;n++)rect(xx+n*9,76,6,38-n*4,'#819aba')
   const sy=full?145:160
   rect(36,sy,768,2,'#819aba')
-  const me=(x,y)=>{dot(x,y,15,ink);dot(x,y,10,mint)}
+  const me=(x,y)=>{
+    c.save();c.translate(x,y);c.rotate(Math.PI-g.facing)
+    const arrow=new Path2D('M0 -19L14 14L0 9L-14 14Z')
+    c.lineWidth=6;c.strokeStyle=ink;c.stroke(arrow);c.fillStyle=mint;c.fill(arrow);c.restore()
+  }
+  const guard=(x,y)=>{
+    dot(x,y,16,ink);icon(eye,x,y,red,33)
+  }
+  const paw=(x,y)=>{
+    dot(x,y,10,'#ff943b')
+    for(const i of [-1,0,1])dot(x+i*10,y-16+4*Math.abs(i),4,'#ffbf72')
+  }
+  if(g.reunion)paw(X(g.guide.x),sy+12)
   if(!g.taken&&g.ordered){rect(X(12.9)-10,sy-12,20,24,gold)}
-  dot(X(h.x),sy,12,red)
+  guard(X(h.x),sy)
   if(g.region==='hall')me(X(g.x),sy-11)
   else me(420,sy-25)
-  if(!full){
-   const offset=h.x-g.x
-   text((offset<0?'◀ ':'▶ ')+Math.abs(offset).toFixed(1)+' m',24,236,red,30)
-   text(g.taken?'返回 303':g.ordered?'取餐架  304 / 305':'宿舍楼 · 三层',815,236,gold,30,'right')
-   return
-  }
+  const goal=g.reunion?(g.phase==='search'?-24:g.phase==='guide'?-1.18:0):g.taken?0:g.ordered?12.9:null
+  if(goal!==null)rect(X(goal)-17,113,34,5,gold)
+  if(!full)return
   const room=g.region!=='hall',center=room?0:Math.max(-22,Math.min(22,g.x))
   const sx=room?46:54,sz=room?28:116
   const px=x=>420+(x-center)*sx,py=z=>room?332+z*sz:222+(z-3.5)*sz
@@ -58,9 +92,11 @@ class Lookout {
    box(-1.57,-1.16,3.14,4.2,'#385678');box(-.68,3.04,1.36,.8,'#354e68')
    box(-.68,-1.74,1.36,.58,'#cb8753');dot(px(-.3),py(-.91),15,'#ba7152')
    for(const x of [-3.3,1.72])for(const z of [-1.69,.83])box(x,z,1.58,2.28,'#253958')
+   if(!g.reunion){
    for(const [id,x,z] of g.items.spots)if(!g.items.has(id))dot(px(x),py(z),6,'#a6dbee')
    dot(px(0),py(-4.85),8,gold);dot(px(g.items.catX),py(g.items.catZ),6,'#fc905b')
-   text('阳台',120,218);text('吊篮',439,217);text('小桌',260,302);text('床梯',540,406)
+   icon('M2 9H22L19 21H5ZM6 9L11 3M18 9L13 3',420,212,gold,32)
+   }
   }
   for(let i=0;i<7;i++){
    const x=8*(i-3)
@@ -69,9 +105,13 @@ class Lookout {
    if(!room)text(300+i,px(x),py(3.77),ink,24,'center')
   }
   for(const o of w.covers)box(o.x-o.w,o.z-o.d,o.w*2,o.d*2,'#96adc5')
+  if(g.reunion){
+   box(-1.57,3.91,.78,.38,gold);paw(px(g.guide.x),py(g.guide.z))
+  }else{
   if(!w.kicked)dot(px(1.1),py(5.2),5,'#91e5e3')
   box(3.23,4.92,.74,.57,'#4582a3')
   if(!g.taken)dot(px(12.9),py(4.8),9,gold)
+  }
   if(w.visitor)dot(px(8),py(3.82),6,'#f3a099')
   if(Math.abs(h.x-center)<14){
    c.save();c.beginPath();c.rect(px(-29),py(-1.16),58*sx,6.96*sz);c.clip()
@@ -82,10 +122,8 @@ class Lookout {
      while(r<h.range&&h.z+dz*r>=-1.16&&h.z+dz*r<=5.8&&!w.blocked(h.x+dx*r,h.z+dz*r,h))r+=.14
      c.lineTo(px(h.x+dx*r),py(h.z+dz*r))
    }
-   c.fill();c.restore();dot(px(h.x),py(h.z),10,red)
+   c.fill();c.restore();guard(px(h.x),py(h.z))
   }
   me(px(g.x),py(g.z));c.restore()
-  text('● 自己',25,548,mint,26);text('● 宿管',171,548,red,26)
-  text(room?'浅蓝点 · 物件与室友':'金色 · 取餐架　灰蓝 · 掩体',812,548,'#a2d4ed',25,'right')
  }
 }

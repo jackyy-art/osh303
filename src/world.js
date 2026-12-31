@@ -79,7 +79,7 @@ class DormWorld {
     }
     this.investigated=true
   }
-  blocked(x,z,h=this.guard){
+  blocked(x,z,h=this.guard,pad=0){
     if(z<3.5){
       const cross=h.x+(x-h.x)*(h.z-3.5)/(h.z-z)
       // Hinged on the left. The free edge opens on the right before
@@ -89,7 +89,7 @@ class DormWorld {
     // Intersect the sight segment against the physical (not expanded) boxes.
     for(const c of this.covers){
       let near=0,far=1
-      for(const [v,d,k,r] of [[h.x,x-h.x,c.x,c.w],[h.z,z-h.z,c.z,c.d]]){
+      for(const [v,d,k,r] of [[h.x,x-h.x,c.x,c.w+pad],[h.z,z-h.z,c.z,c.d+pad]]){
         if(Math.abs(d)<1e-8){
           if(Math.abs(v-k)>r){near=2;break}
         }else{
@@ -214,13 +214,13 @@ class DormWorld {
     const held=inFrame&&!this.doorTarget
     if(held&&!this.doorHeld)g.tip('让开门槛，门才关得上。')
     this.doorHeld=held
-    const delta=this.fast?1:1/72
+    const delta=this.fast?1:g.reunion?1/36:1/72
     if(this.doorTarget)this.door=Math.min(1,this.door+delta)
     else if(!inFrame)this.door=Math.max(0,this.door-delta)
     this.checkDoor(g)
     // A neighbour cracks the door after hearing movement. Their footsteps
     // can attract the guard, but they never trigger an instant loss.
-    if(g.z>=3.9&&!this.visitTime&&!this.metVisitor&&g.x>2.5&&
+    if(!g.reunion&&g.z>=3.9&&!this.visitTime&&!this.metVisitor&&g.x>2.5&&
         (--this.visitAfter<=0||Math.abs(g.x-8)<2)){
 
       this.visitTime=300
@@ -236,7 +236,7 @@ class DormWorld {
         g.sound('slipper');this.noise(-3.8,4.86,1)
       }
     }else this.visitor=0
-    if(g.z>=3.9){
+    if(!g.reunion&&g.z>=3.9){
       this.disturbance(g)
       if(!this.kicked&&Math.hypot(g.x-1.1,g.z-5.2)<.34&&!g.soft&&g.walking){
         this.kicked=true

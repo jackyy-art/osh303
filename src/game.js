@@ -33,7 +33,7 @@ class Night {
   }
   rollBeat(){
     this.period=228+Math.floor(this.random()*85)
-    this.stop=36+55+Math.floor(this.random()*39)
+    this.stop=36+55+Math.floor(this.random()*39)+(this.role==="dream"?12:0)
   }
   get walkingStage(){return this.stage==='walk'||this.stage==='return'}
   get byMint(){return this.stage==='walk'&&this.x<-.92&&this.z<-.32}
@@ -67,7 +67,7 @@ class Night {
       }
       return
     }
-    const speed=(this.soft?.94:2.28)/60
+    const speed=(this.soft?(this.role==="detour"?1.034:.94):2.28)/60
     const valid=(a,b)=>Math.abs(a)<=1.57&&b>=-1.16&&b<=3.04&&Math.hypot(a+.3,b+.91)>.66
     const ox=this.x,oz=this.z
     if(valid(this.x+x*speed,this.z))this.x+=x*speed
@@ -93,7 +93,12 @@ class Night {
   get ending(){return this.ally?'共犯同盟':this.warnings?'暗影食神':'幽灵传人'}
   get stars(){return this.stage==='win'?1+Number(!this.warnings)+Number(this.covered>=3):0}
   get score(){return this.stars?1000+(this.stars-1)*200+10*Math.max(0,120-Math.floor(this.time/60))+(this.perfect?100:0):0}
-  tip(txt){this.notice=txt;this.noticeTime=118}
+  roomText(txt){
+    if(!this.mates)return txt
+    const cast=typeof module==='undefined'?DormCast:require('./cast')
+    return cast.rename(this.mates,txt)
+  }
+  tip(txt){this.notice=this.roomText(txt);this.noticeTime=118}
   goto(stage,delay=0){
     this.stage=stage
     if(stage!=='cool')this.blow=0
@@ -104,7 +109,7 @@ class Night {
   }
   fail(reason,who=-1){
     if(this.done)return
-    this.reason=reason
+    this.reason=this.roomText(reason)
     this.culprit=who
     this.lastStage=this.stage
     this.goto('fail')
@@ -112,20 +117,23 @@ class Night {
   }
   add(i,n,cause){
     this.alert[i]=Math.min(100,this.alert[i]+n)
-    if(this.alert[i]>=100)this.fail(['林学霸','张雷公','王老六'][i]+'醒了！'+cause,i)
+    if(this.alert[i]>=100)this.fail(['林学霸','张水牛','王老六'][i]+'醒了！'+cause,i)
     else if(this.alert[i]>=60&&!this.warn[i]){
       this.warn[i]=true
       this.warnings++
-      this.tip(['林学霸','张雷公','王老六'][i]+'翻身了，松手静候 2.5 秒')
+      this.tip(['林学霸','张水牛','王老六'][i]+'翻身了，松手静候 2.5 秒')
       this.sound('warn')
     }
   }
   get log(){
-    return this.noiseTrace.map(({name,mask,i,amount})=>name+' · '+(mask?'借声':'未掩护')+' · '+['林','张','王'][i]+' +'+amount.toFixed(1))
+    return this.noiseTrace.map(({name,mask,i,amount})=>name+' · '+(mask?'借声':'未掩护')+' · '+(this.mates||['林','张','王'])[i]+' +'+amount.toFixed(1))
   }
   noise(name,value,weights,mask=this.cover){
-    const raw=weights.map(w=>w*value*(1-mask))
-    const i=weights.indexOf(Math.max(...weights))
+    if(this.role==='rush'&&name==='踩梯')value*=.82
+    if(this.role==='study'&&mask)value*=.75
+    if(this.role==='feast'&&name==='吸面')value*=.7
+    const raw=weights.map((w,j)=>w*value*(1-mask)*(this.temper?.[j]??1)*(this.role==='spark'&&j===2?.8:1))
+    const i=raw.indexOf(Math.max(...raw))
     this.quiet=this.idle=0
     this.noiseTrace.unshift({name,mask:!!mask,i,amount:raw[i]})
     if(this.noiseTrace.length>3)this.noiseTrace.pop()
@@ -135,7 +143,7 @@ class Night {
     if(this.done||this.warn.some(Boolean)||value<5)return
     if(!mask){this.rustle=i;this.rustleTicks=38}
     if(mask)this.tip((this.thunder?'轰隆…':this.truck?'车开过去了…':'呼——噜…')+'  盖住了'+name+'声')
-    else this.tip(name+'声 · '+['学霸皱了皱眉','雷公动了一下','老六抓紧床沿'][i])
+    else this.tip(name+'声 · '+['学霸皱了皱眉','水牛动了一下','老六抓紧床沿'][i])
   }
   press(alt=false){
     if(this.done||this.wait||this.held||this.move)return
@@ -231,7 +239,7 @@ class Night {
       if(ok||this.age>=180){
         if(!ok)this.noise('断鼾',40,[1.2,1.6,1.1],0)
         if(this.done)return
-        if(ok){this.memories.add(2);this.tip('张雷公：嗯…空调还开着…')}
+        if(ok){this.memories.add(2);this.tip('张水牛：嗯…空调还开着…')}
         this.calm=true;this.beat=0
         this.goto('cool',15)
         this.truck=210
@@ -268,7 +276,7 @@ class Night {
     if(!this.held&&!this.move&&(!(this.walkingStage||s==='stairs'||s==='climb')||!this.axisX&&!this.axisZ)&&mic<6){
       this.quiet++
       this.alert=this.alert.map((a,i)=>{
-        if(this.warn[i]&&this.quiet>=150){this.warn[i]=false;this.tip(['林学霸按紧了耳机','张雷公又睡熟了','王老六松开了床沿'][i]);return Math.min(45,a)}
+        if(this.warn[i]&&this.quiet>=150){this.warn[i]=false;this.tip(['林学霸按紧了耳机','张水牛又睡熟了','王老六松开了床沿'][i]);return Math.min(45,a)}
         return Math.max(0,a-4/60)
       })
     }else this.quiet=0

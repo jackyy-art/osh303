@@ -28,9 +28,9 @@ test('Pour and breath end on release, readiness rings once',()=>{
 })
 test('Audio catalog is complete and independently decodable assets are present',()=>{
  const bank=fs.readdirSync('src/audio').filter(f=>/\.(mp3|wav)$/.test(f))
- assert.equal(bank.length,53)
+ assert.equal(bank.length,58)
  for(const f of bank)assert.ok(fs.statSync('src/audio/'+f).size>1000)
- for(const file of ['game','delivery']){
+ for(const file of ['game','delivery','floor','reunion']){
   for(const m of fs.readFileSync('src/'+file+'.js','utf8').matchAll(/this\.sound\('([a-zA-Z]+)'\)/g))
    assert.ok(bank.includes(m[1]+'.wav'),m[1])
  }
@@ -41,4 +41,16 @@ test('Continuous walking changes ambient beds on both sides of the dorm',()=>{
  for(const [z,id] of [[0,'dorm'],[4,'hall'],[-4,'balcony'],[0,'dorm']]){
    g.z=z;s.update(g);assert.equal(loops.room,id)
  }
+})
+test('Reunion music follows the cat home and paw sounds respect distance and cooldown',()=>{
+ const {s,loops,events}=mix(),g=new (require('../src/reunion'))()
+ s.setScene('reunion');s.update(g)
+ assert.equal(loops.theme,'reunion')
+ g.phase='guide';g.guide.moving=true;s.update(g)
+ assert.equal(loops.theme,'homeward');assert.ok(!events.includes('pawstep'))
+ g.guide.x=g.x;g.guide.z=g.z;s.update(g);s.update(g)
+ assert.equal(events.filter(id=>id==='pawstep').length,1)
+ s.setScene('pause');assert.equal(loops.theme,null)
+ s.setScene('reunion',g.phase);assert.equal(loops.theme,'homeward')
+ g.phase='home';s.update(g);assert.equal(loops.theme,'homeward')
 })

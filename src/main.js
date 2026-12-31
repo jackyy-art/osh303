@@ -1,5 +1,10 @@
 const $=s=>document.querySelector(s)
 const paths={
+ trailPaw:'<path fill="currentColor" d="M5 17Q12 4 19 17Q21 23 12 20Q3 23 5 17Z"/><circle cx="4" cy="10" r="1.6"/><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="20" cy="10" r="1.6"/>',
+ nest:'<path d="M4 10v9l8 3 8-3v-9M4 7l8 3 8-3-8-3zM4 7l-3 4 8 3 3-4 3 4 8-3-3-4m-8 3v12"/>',
+ dormDoor:'<path d="M2 21h20M5 21V3h14v18M15 12h1"/>',
+ cup:'<path d="M6 3h12v7a6 6 0 1 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 16v5m-5 0h10"/>',
+ sliders:'<path d="M3 6h4m5 0h9M3 17h9m5 0h4"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
  timer:'<circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 4v4l3 2"/>',
  wave:'<path d="M2 11v2m4-6v10m4-14v18m4-14v10m4-8v6m4-5v4"/>',
  alarm:'<path d="M12 3 1.5 21h21L12 3Zm0 6v5m0 3v.3"/>',
@@ -41,7 +46,7 @@ const stageText={
 const stories=[
  ['我','一口刚好','听说五十到五十六度最香。','半夜两点，连最后一口汤都舍不得剩。'],
  ['林学霸','降噪实验','两包调料，能都藏进呼噜里吗？','他以为耳机降噪开着。其实耳机早没电了。'],
- ['张雷公','梦里的风','呼噜停了，他等着谁来哄？','轻拍两下，他又梦见了暑假的空调房。'],
+ ['张水牛','梦里的风','呼噜停了，他等着谁来哄？','轻拍两下，他又梦见了暑假的空调房。'],
  ['王老六','串通一气','他愿意替一根火腿肠望风。','第二天，他把值夜费写进了寝室公约。'],
  ['李大爷','平安无事','等最后一束光移开。','巡查簿上写着，303 全员熟睡。旁边画了碗面。'],
  ['橘猫学长','深夜投喂','窗台的访客也爱吃火腿肠。','学长叼走夜宵，留下了一枚油乎乎的爪印。']
@@ -60,7 +65,7 @@ function nightSky(){
 }
 function boot(T){
  const canvas=$('#world'), action=$('#action'),alt=$('#alt'),shade=$('#shade')
- const snd=new Sound(),E=DormEngine,mesh=E.build(dorm)
+ const snd=new Sound(),E=DormEngine
  let game=null,paused=false,mode='manual',renderer,cam,shown='',lost=false,token=0
  let prev=performance.now(),acc=0,t=0,pointer=null,origin=0,space=false
  const ratio=()=>canvas.width/canvas.height
@@ -92,7 +97,53 @@ function boot(T){
  const chapters=createChapters(stories)
  let storage
  try{storage=window.localStorage}catch{}
- const progress=new NightProgress(chapters,storage)
+ const profiles=new Map()
+ const profile=h=>{
+   if(!profiles.has(h.id))profiles.set(h.id,new NightProgress(DormCast.chapters(h,chapters),storage,h.id))
+   return profiles.get(h.id)
+ }
+ let last
+ try{last=storage?.getItem('dorm303-hero')}catch{}
+ let hero=DormCast.heroes.find(h=>h.id===last)||DormCast.heroes[0]
+ let mates=DormCast.room(hero),progress=profile(hero)
+ const roomMesh=()=>E.build(api=>dorm(api,[...mates,hero]))
+ let mesh=roomMesh()
+ const local=value=>DormCast.text(hero,value)
+ const tile=p=>'var(--'+p.sheet+') '+(p.tile%3*50)+'% '+(p.tile<3?0:100)+'% / 300% 200%'
+ for(const id of ['cast','neighbors'])document.documentElement.style.setProperty('--'+id,'url("'+(window.stills?.[id]||new URL('src/stills/'+id+'.webp',document.baseURI).href)+'")')
+ function dress(){
+   ;[hero,...mates].forEach((p,i)=>document.documentElement.style.setProperty('--face'+i,tile(p)))
+   document.querySelectorAll('#watch [role=meter]').forEach((el,i)=>{
+     el.setAttribute('aria-label',mates[i].name+'警觉')
+     el.querySelector('.roommate').textContent=mates[i].name
+   })
+   set('#start span','选择主角')
+   set('#brand strong','303　/　'+hero.name)
+ }
+ function roster(){
+   if(game)return
+   let pending=hero
+   const cards=DormCast.heroes.map(h=>'<button data-role="'+h.id+'"><i style="background:'+tile(h)+'"></i><b>'+h.name+'</b><small>'+h.title+'</small></button>').join('')
+   dialog('303　 /　夜行档案','今晚，谁还没睡？','<div class="roster"><div class="lineup">'+cards+'</div><div id="bio"></div></div>',[['选择关卡',()=>{
+     if(hero!==pending){
+       hero=pending;mates=DormCast.room(hero);progress=profile(hero);active=progress.entries[0]
+       mesh=roomMesh();renderer?.replace(mesh);dress();tally()
+     }
+     try{storage?.setItem('dorm303-hero',hero.id)}catch{}
+     choose()
+   }],['主菜单',home]])
+   function preview(h){
+     pending=h
+     for(const el of document.querySelectorAll('[data-role]'))el.setAttribute('aria-pressed',String(el.dataset.role===h.id))
+     const save=profile(h),wins=save.entries.filter(e=>e.wins).length
+     const hasProgress=wins>0||save.entries.some(e=>e.cards.size>0)
+     const saveStatus=save.saved?(hasProgress?'本地存档':'暂无存档'):'仅本次有效'
+     const status='<div class="roster-progress"><span>通关 '+wins+'/'+save.entries.length+' 夜</span><span>'+saveStatus+'</span></div>'
+     $('#bio').innerHTML='<small>'+h.name+'</small><h3>'+h.title+'</h3><q>'+h.line+'</q><strong>'+h.perk+'</strong><div class="bunks">'+DormCast.room(h).map((p,i)=>'<div><i style="background:'+tile(p)+'"></i>'+p.name+'<small>'+['听声','打鼾','望风'][i]+'</small></div>').join('')+'</div>'+status
+   }
+   document.querySelectorAll('[data-role]').forEach((b,i)=>b.onclick=()=>preview(DormCast.heroes[i]))
+   preview(hero)
+ }
  let active=progress.entries[0]
  let flashUntil=0
  const tally=()=>set('#album span',progress.entries.reduce((n,e)=>n+e.cards.size,0)+' / '+chapters.reduce((n,e)=>n+e.stories.length,0))
@@ -121,8 +172,8 @@ function boot(T){
    const scores=progress.entries.map((e,i)=>'<button class="nightRow" data-night="'+i+'"><span>'+e.label+' · '+e.title+'</span><strong>'+e.best+' 分</strong><small>'+ (e.wins?'通关 '+e.wins+' 次　'+(e.stars?'★'.repeat(e.stars):'')+(e.fastest?'　最快 '+ms(e.fastest):''):'还没有通关')+'　夜话 '+e.cards.size+' / '+e.stories.length+'　›</small></button>').join('')
    const body=stats?'<div class="scores">'+scores+'</div>每夜只取最高分，刷新纪录时计入差额。':
      (chapters.length>1?'<div class="tabs">'+tabs+'</div>':'')+'<div class="cards">'+cards+'</div>点亮的头像可以打开故事。'
-   dialog(stats?'DORM 303　/　个人积分':chapter.label+'　/　'+chapter.title,stats?progress.total+' 分':'夜话册',
-     body+(!progress.saved?' 存储不可用，进度仅本次有效。':'')+(wasMic?' 麦克风已释放。':''),[...back,[stats?'夜话册':'个人积分',()=>album(wasMic,chapter,!stats)]])
+   dialog(stats?hero.name+'　/　夜行积分':hero.name+'　/　'+chapter.label+'　/　'+chapter.title,stats?progress.total+' 分':'夜话册',
+     body+(!progress.saved?' 存储不可用，进度仅本次有效。':'')+(wasMic?' 麦克风已释放。':''),[...back,[stats?'夜话册':'夜行积分',()=>album(wasMic,chapter,!stats)]])
    for(const tab of document.querySelectorAll('[data-night]'))tab.onclick=()=>album(wasMic,progress.entries[Number(tab.dataset.night)])
    for(const button of document.querySelectorAll('.found button')){
      button.onclick=()=>{
@@ -196,7 +247,7 @@ function boot(T){
    const x=jx+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')
    const z=jz+down('KeyS','ArrowDown')-down('KeyW','ArrowUp')
    const soft=down('ShiftLeft','ShiftRight')||finger!==null&&Math.hypot(x,z)<.75
-   const yaw=game.walkingStage&&renderer?(game.delivery&&Math.abs(orbit.yaw)<.005?0:cam?.[3]||0):0
+   const yaw=game.walkingStage&&renderer?(game.usesFloor&&Math.abs(orbit.yaw)<.005?0:cam?.[3]||0):0
    game.steer(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw),soft)
  }
  function clear(){
@@ -223,30 +274,35 @@ function boot(T){
  function resume(){
    if(lost)return
    const pausedBefore=snd.scene==='pause'
-   snd.setScene(game?active.id:'lobby');if(pausedBefore&&game)snd.play('resume')
+   snd.setScene(game?active.id:'lobby',game?.phase);if(pausedBefore&&game)snd.play('resume')
    shade.hidden=true;paused=false;prev=performance.now();acc=0
    if(game){game.wait=Math.max(game.wait,22);snd.start()}
    document.activeElement?.blur()
  }
  function showScreen(playing){
+   $(playing?'nav':'#archive').prepend($('#album'))
    for(const id of ['#mix','#brand','#record','#home'])$(id).hidden=playing
    for(const id of ['#clock','#watch','#pause','#hud'])$(id).hidden=!playing
  }
- function record(){set('#record','个人积分　'+progress.total+' 分　›')}
+ function record(){set('#record span',progress.total.toLocaleString('zh-CN'))}
  $('#record').onclick=()=>album(false,active,true)
  function choose(){
    home()
    const rows=progress.entries.map((e,i)=>{
      const open=progress.available(e)
-     const status=!open?'通关第一夜解锁':e.wins?'★'.repeat(e.stars)+'　'+e.best+' 分':i?'已解锁':'开始潜行'
+     const status=!open?'通关'+progress.entries[i-1].label+'解锁':e.wins?'★'.repeat(e.stars)+'　'+e.best+' 分':i?'已解锁':'开始潜行'
      return '<button class="ticket" data-play="'+i+'" '+(open?'':'disabled')+'><img class="shot" alt=""><small>'+e.label+'　 /　0'+(i+1)+'</small><b>'+e.title+'</b><span>'+e.summary+'</span><strong>'+status+(open?'　›':'')+'</strong></button>'
    })
-   dialog('DORM 303　 /　夜间行动','选择关卡','<div class="tickets">'+rows.join('')+'</div>'+(progress.saved?'':'进度仅在本次打开期间保留。'),[['主菜单',home]])
+   dialog(hero.name+'　 /　夜间行动','选择关卡','<div class="tickets">'+rows.join('')+'</div>'+(progress.saved?'':'进度仅在本次打开期间保留。'),[['主菜单',home]])
+   const voice=document.createElement('button')
+   voice.id='mic';voice.innerHTML='<i>'+icon('mic')+'</i>第一夜 · 真声模式'
+   voice.onclick=()=>{active=progress.entries[0];mic()}
+   $('#options').append(voice)
    document.querySelectorAll('[data-play]').forEach(b=>{
      const e=progress.entries[+b.dataset.play],img=b.querySelector('.shot')
      const asset=id=>window.stills?.[id]||'src/stills/'+id+'.webp'
      img.onerror=()=>{img.onerror=null;img.src=asset(e.image)}
-     img.src=asset(e.cover||e.image)
+     img.src=asset(hero.id!=='rush'?'night-'+e.id:e.id==='reunion'&&!progress.available(e)?'sweep':e.cover||e.image)
      b.onclick=()=>launch(e)
    })
    const next=progress.entries.findIndex(e=>progress.available(e)&&!e.wins)
@@ -264,7 +320,7 @@ function boot(T){
    clear()
    if(!mic)snd.stopMic()
    mode=mic?'mic':'manual'
-   resetView();snd.start();game=active.create();if(!game.delivery)game.world=new DormWorld();cam=null;lookout.full=false;$('#hud').classList.toggle('nightTwo',!!game.delivery);set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
+   resetView();snd.start();game=active.create();if(!game.usesFloor)game.world=new DormWorld();cam=null;lookout.full=false;$('#hud').classList.toggle('nightTwo',!!game.usesFloor);set('#clock small',active.label);set('#mint',game.delivery?'✦ 看便签':'✦ 猫薄荷');game.sound=id=>{
      if(id==='hum'&&mode==='mic'&&game.delivery)return
      if(id==='win'||id==='oops')snd.setScene('end')
      snd.play(id,game,id==='signalOK'?.19:0)
@@ -281,6 +337,7 @@ function boot(T){
    const choices=[[playing?'继续潜行':'知道了',resume]]
    if(playing){
      choices.push(['声音设置',mixer],['选择关卡',choose],['夜话册',()=>album(wasMic)],['主菜单',home],['重新开始',()=>play()])
+     if(game.reunion)choices.push([(game.tapCall?'关闭':'开启')+'点按轻唤',()=>{game.tapCall=!game.tapCall;resume()}])
      if(wasMic||game.delivery&&game.stage==='signal')choices.push([wasMic?'重新开麦':'开麦哼暗号',()=>mic(true)])
    }
    dialog('DORM 303   /   '+(game?active.label:'潜行指南'),help?'潜行指南':'夜深了，歇一会儿',
@@ -325,12 +382,24 @@ function boot(T){
    collect()
    snd.stopMic()
    const g=game,won=g.stage==='win'
+   if(won&&g.reunion&&!g.epilogue&&!reduced){
+     g.epilogue=true
+     const close=()=>{
+       if(game!==g||g.epilogue!==true)return
+       g.epilogue='seen';finish()
+     }
+     dialog('303　/　次日清晨','他一直知道','<img class="towel" alt="学长睡在纸箱里的旧衣上，旁边多了条干毛巾">李大爷：“明早别忘了换干的。”',[['查看通报',close]])
+     $('.towel').src=window.stills?.towel||'src/stills/towel.webp'
+     setTimeout(close,3500)
+     return
+   }
    if(!won&&!reduced&&!g.reacted){
      g.reacted=true
      $('#hud').hidden=true
      const caption=document.createElement('div')
      caption.className='reaction'
-     caption.textContent=['林学霸：这道题，叫半夜加餐？','张雷公：谁把我叫醒了？','王老六：又踩我床架！','李大爷：303，还没睡？'][g.culprit]||(g.delivery?g.reason:'哗啦！面汤洒了！')
+     caption.textContent=['林学霸：这道题，叫半夜加餐？','张水牛：谁把我叫醒了？','王老六：又踩我床架！','李大爷：303，还没睡？'][g.culprit]||(g.usesFloor?g.reason:'哗啦！面汤洒了！')
+     caption.textContent=local(caption.textContent)
      $('#app').append(caption)
      setTimeout(()=>{caption.remove();if(game===g)finish()},940)
      return
@@ -339,9 +408,9 @@ function boot(T){
    const unlocked=won&&next&&!progress.available(next)
    if(unlocked)snd.play('unlock',null,1.45)
    const gain=progress.finish(active,g)
-   const again=()=>mode==='mic'&&!g.delivery?mic():play()
+   const again=()=>mode==='mic'&&!g.usesFloor?mic():play()
    const report=nightReport(g,active,progress,gain,unlocked?next:null,icon)
-   dialog('303 夜巡社　/　'+active.label+(won?' · 通关纪要':' · 违纪通报'),report.title,report.body,[...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
+   dialog('303 夜巡社　/　'+active.label+(won?' · 通关纪要':' · 违纪通报'),report.title,report.body,[...(!won&&g.checkpoint?[['从 300 接应',()=>{g.retry();$('#hud').hidden=false;lookout.tick=-100;resetView();resume();hud()}]]:[]),...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
  }
  function begin(e,secondary=false){
    if(!game||paused||game.wait||game.done||game.move)return
@@ -354,6 +423,11 @@ function boot(T){
    if(hum.active)hum.cancel(game)
    const reading=game.delivery&&!game.ordered
    game.press(secondary)
+   if(game.message){
+     game.message=false
+     dialog('02:36　/　300','昨晚的照片','<div class="keepsake"><img alt="毕业那天，学长在他怀里睡着了"><div>“我上车了。<br>它还去敲门的话，麻烦带它回纸箱。”<p>它还在等你开门呢。</p></div></div>',[['接它回家',resume]])
+     $('.keepsake img').src=window.stills?.graduation||'src/stills/graduation.webp'
+   }
    if(reading&&game.ordered){
      const reply=mode=>()=>{game.reply(mode);resume()}
      dialog('02:17   /   尾号 303','骑手发来消息','<div class="message">我在楼下了。放在 304 和 305 之间的取餐架，还是老地方挂篮？<br>看见宿管了，回我个消息。</div>先回一句，出门后仍能换路。',[
@@ -377,7 +451,11 @@ function boot(T){
      else game.tip(game.delivery?'窗台左边有张字条。':'窗台左边，是学长最爱的猫薄荷。')
    }
  }
- target.onpointerdown=e=>begin(e)
+ target.onpointerdown=e=>{
+   const task=game?.reunion&&game.floorUI()
+   if(task?.nest&&!task.knock)return
+   begin(e,!!task?.knock)
+ }
  action.onpointerdown=e=>begin(e)
  alt.onpointerdown=e=>begin(e,true)
  window.addEventListener('pointerup',e=>end(e))
@@ -386,17 +464,22 @@ function boot(T){
    if(game?.held&&game.stage==='cool'&&e.pointerId===pointer)
      game.force=Math.min(1,Math.max(0,.48+(origin-e.clientY)/Math.min(210,innerHeight*.38)))
  })
+ function callCat(){
+   if(game?.reunion&&game.phase==='guide'&&!game.held&&!game.pet&&!paused&&!game.done)game.guide.command(game,true)
+ }
+ $('#callCat').onclick=callCat
  document.addEventListener('keydown',e=>{
    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
    if(e.code==='KeyR')resetView()
-   if(e.code==='KeyM'&&game?.delivery&&!paused)lookout.full=!lookout.full
+   if(e.code==='KeyQ')callCat()
+   if(e.code==='KeyM'&&game?.usesFloor&&!paused)lookout.full=!lookout.full
    if(e.code==='Escape'){
      if(visible()&&!lost&&!game?.done){if($('#level')){if(game?.delivery){++token;snd.stopMic();mode='manual';resume()}else home()}else resume()}
      else pause()
      return
    }
    if(visible()||innerHeight>innerWidth)return
-   if(e.code==='Enter'&&!game&&document.activeElement===document.body)start.click()
+   if(e.code==='Enter'&&!game&&document.activeElement===document.body){e.preventDefault();start.click();return}
    if(game&&/^(Key[WASD]|Arrow.*|Shift.*)$/.test(e.code)){
      e.preventDefault();keys.add(e.code)
    }
@@ -421,12 +504,11 @@ function boot(T){
  $('#help').onclick=()=>interrupt(true)
  $('#pause').onclick=pause
  $('#voiceCode').onclick=()=>{
-   if(!game?.delivery||game.stage!=='signal'||paused)return
+   if(!game?.usesFloor||game.stage!=='signal'||paused)return
    if(mode==='mic'){hum.cancel(game);snd.stopMic();mode='manual';game.tip('麦克风已关闭，仍可用按键。')}
    else mic(true)
  }
- $('#mic').onclick=()=>{active=progress.entries[0];mic()}
- start.onclick=choose
+ start.onclick=roster
  $('#full').hidden=!document.fullscreenEnabled
  $('#full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}
  window.addEventListener('resize',()=>{resize();if(innerHeight>innerWidth)pause()})
@@ -438,11 +520,11 @@ function boot(T){
  }
  window.addEventListener('pagehide',suspend)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
- const bars=['林学霸','张雷公','王老六'].map((name,i)=>{
+ const bars=['林学霸','张水牛','王老六'].map((name,i)=>{
    const div=document.createElement('div')
    div.setAttribute('role','meter');div.setAttribute('aria-label',name+'警觉')
    div.setAttribute('aria-valuemin','0');div.setAttribute('aria-valuemax','100')
-   div.innerHTML='<span class="portrait p'+(i+1)+'"></span><span class="sense"></span><output></output><i><b></b></i>'
+   div.innerHTML='<span class="portrait p'+(i+1)+'"></span><strong class="roommate">'+name+'</strong><span class="sense"></span><output></output><i><b></b></i>'
    $('#watch').append(div)
    return div.querySelector('b')
  })
@@ -468,7 +550,7 @@ function boot(T){
    stick.hidden=!(travel&&mobile)
    $('#controls').classList.toggle('travel',travel&&mobile)
    $('#controls').classList.toggle('moving',travel)
-   if(g.walkingStage&&!g.delivery){
+   if(g.walkingStage&&!g.usesFloor){
      if(!g.near)button=g.soft?'潜行中':mobile?'轻推潜行':'Shift 潜行'
      hint=g.near?(s==='walk'?'红烧牛肉面，还没过期！':'终于摸到床梯了'):(mobile?'摇杆':'WASD / 方向键')+' · '+(s==='walk'?'窗前的红凳有点碍事':'床梯旁有双拖鞋')
      if(g.walking&&!g.near)hint=g.soft?'地毯上几乎没有声音':'脚步声有点重…'
@@ -487,8 +569,8 @@ function boot(T){
    else if(cool&&mode==='mic')hint='对麦克风轻吹，或按住控温'
    if(cool&&ready&&g.held)hint='松开，再轻点开吃'
    if(s==='lights'&&g.lightOff){button='藏好了';hint='脚步声越来越近…'}
-   if(s==='friend'&&!g.food){button='等他睡着';hint='火腿肠给学长了，等他翻身吧'}
-   const task=g.deliveryUI?.()
+   if(s==='friend'&&!g.food){button='等室友睡着';hint='火腿肠给学长了，等室友翻身吧'}
+   const task=g.floorUI?.()||g.deliveryUI?.()
    $('#voiceCode').hidden=!(g.delivery&&s==='signal')
    if(g.delivery&&s==='signal'){
      set('#voiceCode',mode==='mic'?'关麦 · '+Math.round(snd.level())+' dB':'开麦哼暗号')
@@ -497,26 +579,42 @@ function boot(T){
        g.held&&g.signalTicks>=33?(voice?'现在停声':'现在松开')+' · 确认暗号':
        '呼噜时 '+(voice?'长哼':key+'长按')+' 0.55 秒'
    }
-   if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
-   $('#lookout').hidden=$('#kit').hidden=!g.delivery
-   if(g.delivery){
+   $('#callCat').hidden=!(g.reunion&&g.phase==='guide'&&g.tapCall)
+   if(g.reunion&&s==='stairs')hint='306 敲了一下，左边没有回音。'
+   if(s==='stairs')title=hero.opening[g.reunion?2:g.delivery?1:0]
+   $('#lookout').hidden=$('#kit').hidden=!g.usesFloor
+   if(g.usesFloor){
      $('#hud').classList.toggle('touch',mobile)
      lookout.draw(g,!renderer)
-     const gear=g.items.names
-     showHint((gear.length?'随身 · '+gear.join(' / '):mobile?'靠近物件 · 点副动作':'靠近物件 · E 互动')+(g.ally?'　老六望风':''),$('#kit'))
-     if(s==='stairs')hint=g.ladder===0?(mobile?'向下推摇杆':'按 S 下梯')+' · 去桌边看手机':hint
+     const gear=g.items?.names||[]
+     const kit=$('#kit'),trail=g.reunion&&g.phase!=='search'
+     kit.classList.toggle('trail',!!trail)
+     if(trail){
+       const step=g.phase==='home'?'door':task?.lit?'light':task?.knock?'tap':g.guide.state==='fear'?'fear':'lead'
+       if(kit.dataset.line!==step){
+         kit.dataset.line=step
+         kit.innerHTML=icon('trailPaw')+'<b>›</b>'+icon('nest')+'<b>›</b>'+icon('dormDoor')+'<strong>303</strong>'
+       }
+       kit.setAttribute('aria-label',step==='door'?'学长已安顿，回寝关门':'先带学长到旧纸箱，再回寝')
+     }else{
+       kit.removeAttribute('aria-label')
+       showHint(g.reunion?'300 ←　303　→ 306':(gear.length?'随身 · '+gear.join(' / '):mobile?'靠近物件 · 点副动作':'靠近物件 · E 互动')+(g.ally?'　室友望风':''),$('#kit'))
+     }
+     if(g.delivery&&s==='stairs')hint=g.ladder===0?(mobile?'向下推摇杆':'按 S 下梯')+' · 去桌边看手机':hint
    }
+   if(g.reunion&&g.phase==='guide'&&(g.pet||g.guide.state==='fear'||g.guide.state==='wait'))speaker=5
    if(task){title=task.title;button=task.primary;second=task.secondary;hint=task.hint}
+   if(speaker===5&&g.reunion&&!task?.knock)title=g.pet?'呼噜噜…':g.guide.state==='fear'?'喵！':'等你招手'
    const amount=({stairs:3,climb:3,tear:2,eat:5})[s]
    const portrait=$('#objective span')
    if(portrait.className!=='portrait p'+speaker)portrait.className='portrait p'+speaker
-   set('#objective small',stories[speaker][0]+(speaker===0?'　/　心声':''))
-   set('#objective h2',title)
-   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(g.delivery?(g.taken?'完好 '+Math.round(g.integrity)+'% · 温热 '+g.warmth+'%':g.ordered?'订单 303 · '+({hall:'走廊',balcony:'阳台',dorm:'寝室'}[g.region]||'取餐中'):'订单 303 · 待查看'):mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?'老六在望风':'学长吃饱了'))
+   set('#objective small',progress.entries[0].stories[speaker][0]+(speaker===0?'　/　心声':''))
+   set('#objective h2',local(title))
+   set('#objective div',(amount?'◆'.repeat(g.count)+'◇'.repeat(amount-g.count)+'　':'')+(g.reunion?(g.phase==='search'?'楼层群 · 寻找学长':g.phase==='home'?'回寝 · 关门':task?.knock?'安顿学长':'303 门左 · 旧纸箱'):g.delivery?(g.taken?'完好 '+Math.round(g.integrity)+'% · 温热 '+g.warmth+'%':g.ordered?'订单 303 · '+({hall:'走廊',balcony:'阳台',dorm:'寝室'}[g.region]||'取餐中'):'订单 303 · 待查看'):mode==='mic'?'麦克风 +'+Math.round(snd.level())+' dB':g.food?'火腿肠 × 1':g.ally?mates[2].name+'在望风':'学长吃饱了'))
    const warning=g.warn.findIndex(Boolean)
-   const line=warning>=0?['林：塑料袋谁在拆？','张：谁喊我了？','王：别晃床啊…'][warning]+'  ·  停手 '+ms(150-g.quiet):''
+   const line=warning>=0?mates[warning].name[0]+'：'+mates[warning].mutter+'  ·  停手 '+ms(150-g.quiet):''
    set('#toast',line|| (g.idle>=780?'肚子要叫了！':g.noticeTime?g.notice:''))
-   set('#clock span','02:'+String((Math.floor(g.time/3600)+(g.delivery?17:0))%60).padStart(2,'0'))
+   set('#clock span','02:'+String((Math.floor(g.time/3600)+(g.reunion?36:g.delivery?17:0))%60).padStart(2,'0'))
    bars.forEach((bar,i)=>{
      const person=bar.parentElement.parentElement
      person.classList.toggle('alert',g.warn[i])
@@ -539,7 +637,7 @@ function boot(T){
    $('#heat').hidden=!cool&&(!task||!task.readout)
    if(task){
      set('#heat div',task.readout)
-     set('#heat small',task.detail||'')
+     set('#heat small',local(task.detail||''))
      $('#heat meter').value=(task.meter||0)*100
    }
    if(cool){
@@ -563,7 +661,13 @@ function boot(T){
      label='进行中 '+Math.floor(g.progress*100)+'%';pin=fill=g.progress;track='#395175'
    }else if(g.thunder){label='雷声掩护';track='#db9f3b';pin=(g.age-48)/150}
    else if(g.snoring)label='呼噜 '+ms(g.stop-g.beat)
-   $('#tempo').classList.toggle('masked',Boolean(g.cover)&&!['calm','friend','cat','water','sweep','lights','cool'].includes(s))
+   $('#tempo').classList.toggle('masked',g.reunion&&g.region==='hall'?g.roar:Boolean(g.cover)&&!['calm','friend','cat','water','sweep','lights','cool'].includes(s))
+   if(g.reunion&&g.region==='hall'){
+     label=g.pet?'安抚':g.held?'轻唤':g.drum?(g.roar?'轰鸣掩护':'滚筒'):'手电曝光'
+     pin=fill=Math.min(1,g.pet?1-g.pet/39:g.held?g.hold/27:g.drum?(g.drum-1)%480/480:g.world.exposure)
+     track=g.drum&&!g.held?'linear-gradient(90deg,#395175 15%,#58d9bf 15% 40%,#395175 40%)':'#395175'
+     color=g.drum?'#ffffff33':'#ff725a'
+   }
    set('#tempo strong',label)
    $('.track').style.background=track
    $('.track b').style.background=color
@@ -573,17 +677,18 @@ function boot(T){
      hint=hint.replaceAll('副键',' E ').replaceAll('主动作','空格')
      if(s==='haul')hint='A / D 稳篮 · 松手后按 S 离开'
      if(s==='walk'&&g.delivery&&!g.ordered&&!g.action()&&!g.world.checkingDoor&&!g.world.caughtSight&&g.region==='dorm')hint='WASD 移动 · 去窗前看手机'
-     if(g.walkingStage&&!g.delivery&&!g.near&&!second)hint='WASD 移动 · 按住 Shift 慢走'
+     if(g.walkingStage&&!g.usesFloor&&!g.near&&!second)hint='WASD 移动 · 按住 Shift 慢走'
    }
-   showHint(hint)
-   action.querySelector('kbd').hidden=mobile||s==='sweep'||(!g.delivery&&g.walkingStage&&!g.near)||s==='lights'&&g.lightOff
-   set('#action span',button)
+   showHint(local(hint))
+   action.querySelector('kbd').hidden=mobile||s==='sweep'||(!g.usesFloor&&g.walkingStage&&!g.near)||s==='lights'&&g.lightOff
+   set('#action span',local(button))
    alt.querySelector('kbd').hidden=mobile
+   alt.classList.toggle('knock',!!task?.knock&&!task.lit)
    alt.hidden=!second
-   if(second)set('#alt span',second)
-   action.hidden=!g.delivery&&mobile&&g.byMint&&!g.mint&&!g.near
+   if(second)set('#alt span',local(second))
+   action.hidden=!g.usesFloor&&mobile&&g.byMint&&!g.mint&&!g.near
    action.classList.toggle('down',g.held)
-   const block=g.walkingStage&&!g.near&&!g.delivery||g.wait>0||g.move>0||s==='sweep'||s==='lights'&&g.lightOff||s==='friend'&&!g.food
+   const block=g.walkingStage&&!g.near&&!g.usesFloor||g.wait>0||g.move>0||s==='sweep'||s==='lights'&&g.lightOff||s==='friend'&&!g.food
    action.style.opacity=block?.73:1
  }
  function draw(dt){
@@ -595,7 +700,7 @@ function boot(T){
    if(!cam||reduced||s==='title')cam=goal
    else cam=cam.map((x,i)=>x+(goal[i]-x)*(1-Math.exp(-dt*(s==='tear'?4.8:9))))
    const dot=$('#dot')
-   dot.hidden=game?.delivery||!game?.walkingStage||!!renderer
+   dot.hidden=game?.usesFloor||!game?.walkingStage||!!renderer
    if(!dot.hidden){
      dot.style.left=50+game.x*6+'%'
      dot.style.top=46+game.z*9+'%'
@@ -604,7 +709,7 @@ function boot(T){
    if(!renderer){
      $('#ripple').hidden=true
      target.hidden=mint.hidden=$('#cue').hidden=true
-     const image=game?.delivery?'delivery':({route:'stairs',signal:'stairs',haul:'stairs',hall:'sweep',walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
+     const image=game?.reunion?'reunion':game?.delivery?'delivery':({route:'stairs',signal:'stairs',haul:'stairs',hall:'sweep',walk:'stairs',return:'stairs',eat:'cool',crush:'cool',window:'cool',climb:'stairs',lights:'sweep'})[s]||s
      if(canvas.dataset.still!==image){
        canvas.dataset.still=image
        canvas.style.backgroundImage='url("'+(window.stills?.[image]||'src/stills/'+image+'.webp')+'")'
@@ -614,7 +719,7 @@ function boot(T){
    const d=renderer.data
    d.cameraMatrix.set(E.camera(cam,ratio()))
    if(game)orbit.apply(d.cameraMatrix)
-   pose(d,game,t)
+   pose(d,game,t,reduced)
    if(cam[3]<-.24)d.shift[41*4+3]=0
    renderer.draw()
    const ripple=$('#ripple'),foot=game?.foot
@@ -624,14 +729,14 @@ function boot(T){
      const pct=(game.time-foot.at)/24
      ripple.style.cssText='left:'+x+'%;top:'+y+'%;opacity:'+(1-pct)+';width:'+((foot.soft?2:4.4)*(.3+pct)*orbit.scale)+'vw;border-color:'+(foot.soft?'#86f7d9':game.world.lightAt(game.x)>.1?'#ff7659':'#ffcc65')
    }
-   mint.hidden=game?.delivery||s!=='walk'||game.mint||game.done
+   mint.hidden=game?.usesFloor||s!=='walk'||game.mint||game.done
    if(!mint.hidden){
      const [x,y]=E.project(d.cameraMatrix,-1.29,2.25,-2.946)
      mint.hidden=x<10||x>93||y<14||y>75
      mint.style.left=x+'%';mint.style.top=y+'%'
      mint.classList.toggle('near',game.byMint)
    }
-   const routeUI=game?.deliveryUI?.()
+   const routeUI=game?.floorUI?.()||game?.deliveryUI?.()
    const point=routeUI?routeUI.point:game&&({
      window:[0,2.78,-3],walk:[0,1.45,-1.85],return:[2.1,.55,2.45],stairs:[2.12,[1.64,1.02,.41][game.count],2.49],
      tear:[-.58-game.count*.15,1.15,-1.85],
@@ -647,17 +752,18 @@ function boot(T){
      const off=x<4||x>96||y<10||y>85
      target.hidden=off
      target.style.left=x+'%';target.style.top=y+'%'
-     const note=routeUI?routeUI.pointLabel:{walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张雷公停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
+     const note=routeUI?routeUI.pointLabel:{walk:game.delivery?'外卖订单':game.near?'红烧牛肉面':'窗前小桌',return:'床梯',window:'窗栓',tear:'调料包',water:'热水机',cool:'泡面 · '+game.temp.toFixed(1)+'°C',eat:'还剩 '+(5-game.count)+' 口',cat:game.pounce?'学长抬爪了！':'学长来讨食',friend:'王老六在看你',calm:'张水牛停鼾了',lights:'李大爷来了',crush:'空面桶'}[s]
      if(note||off){
        cue.hidden=false
        const dx=point[0]-game.x
-       cue.textContent=off&&game.delivery&&game.region==='hall'&&Math.abs(dx)>2
+       cue.textContent=off&&game.usesFloor&&game.region==='hall'&&Math.abs(dx)>2
          ?(dx<0?'← ':'→ ')+note+' · '+Math.abs(dx).toFixed(1)+' m'
-         :off?'目标在画外 · 复位视角':note
+         :off?'目标在画外 · 复位视角':local(note)
        cue.style.left=Math.min(81,Math.max(19,x+(s==='walk'||x>56?12:-12)))+'%'
        cue.style.top=Math.min(65,Math.max(20,y+3))+'%'
      }
-     target.setAttribute('aria-label',$('#action span').textContent)
+     target.disabled=!!routeUI?.nest&&!routeUI.knock
+     target.setAttribute('aria-label',routeUI?.nest?(routeUI.knock?'轻敲箱沿':'旧纸箱'):$('#action span').textContent)
    }
    $('#fx').hidden=!(s==='title'||s==='stairs')
    if(!$('#fx').hidden)Array.from($('#fx').children).forEach((el,i)=>{
@@ -680,9 +786,9 @@ function boot(T){
        const hearing=game.delivery&&game.stage==='signal'&&mode==='mic'
        const voiced=hearing&&input>4&&snd.samples&&HumGate.voiced(snd.samples,snd.ctx.sampleRate)
        while(acc>=1/60&&!game.done){
-         if(!game.delivery)game.world.ambientStep()
+         if(!game.usesFloor)game.world.ambientStep()
          if(hearing)hum.tick(game,input,voiced)
-         game.step(game.delivery?0:input);acc-=1/60
+         game.step(game.usesFloor?0:input);acc-=1/60
        }
        if(game.delivery&&mode==='mic'&&game.stage!=='signal'){
          hum.cancel(game);snd.stopMic();mode='manual'
@@ -709,6 +815,6 @@ function boot(T){
    canvas.classList.add('flat')
    draw(0)
  }
- start.disabled=false;set('#start span','选择关卡')
- record();requestAnimationFrame(frame)
+ start.disabled=false;dress()
+ showScreen(false);record();requestAnimationFrame(frame)
 }

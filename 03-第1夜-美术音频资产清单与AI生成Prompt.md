@@ -56,9 +56,9 @@
 | `CHAR-01` | 林学霸 · 深睡态 | `512×512` | 戴黑色降噪耳机，眼镜放枕边，眉头微皱 | `≤ 100 KB` |
 | `CHAR-02` | 林学霸 · 浅眠预警 | `512×512` | 半睁眼，一只手抬向耳机边缘，鼻翼微动 | `≤ 110 KB` |
 | `CHAR-03` | 林学霸 · 惊醒突脸 | `750×1050` | 眼镜片反刺眼冷白寒光，贴脸凑近压迫感拉满 | `≤ 220 KB` |
-| `CHAR-04` | 张雷公 · 深睡态 | `512×512` | 张嘴酣睡，被子踢半边，腮帮鼓起 | `≤ 100 KB` |
-| `CHAR-05` | 张雷公 · 呼噜断档预警 | `512×512` | 突然闭嘴抿唇，眉头拧成疙瘩，翻身面向画面 | `≤ 110 KB` |
-| `CHAR-06` | 张雷公 · 掀被突脸 | `750×1050` | 猛掀蚊帐翻白眼大张嘴质问，头发炸毛搞笑微恐 | `≤ 230 KB` |
+| `CHAR-04` | 张水牛 · 深睡态 | `512×512` | 张嘴酣睡，被子踢半边，腮帮鼓起 | `≤ 100 KB` |
+| `CHAR-05` | 张水牛 · 呼噜断档预警 | `512×512` | 突然闭嘴抿唇，眉头拧成疙瘩，翻身面向画面 | `≤ 110 KB` |
+| `CHAR-06` | 张水牛 · 掀被突脸 | `750×1050` | 猛掀蚊帐翻白眼大张嘴质问，头发炸毛搞笑微恐 | `≤ 230 KB` |
 | `CHAR-07` | 王老六 · 深睡态 | `512×512` | 趴睡戴眼罩，怀里搂着电竞键盘/抱枕 | `≤ 100 KB` |
 | `CHAR-08` | 王老六 · 浅眠预警 | `512×512` | 扯下半边眼罩，露出半只红血丝眼睛瞪向床下 | `≤ 110 KB` |
 | `CHAR-09` | 王老六 · 暴怒突脸 | `750×1050` | 满眼红血丝咬牙切齿贴脸，手里拎着拖鞋 | `≤ 220 KB` |
@@ -88,7 +88,7 @@
 | :---: | :--- | :---: | :--- |
 | `UI-01` | 实时分贝心电图仪表 | SVG / Canvas | 随 `delta_dB` 动态跳动，红线闪烁 |
 | `UI-02` | 吹气绿/黄/红弧形控温表 | SVG / Canvas | 指针阻尼平滑跟手，进入绿区发光 |
-| `UI-03` | 张雷公呼噜声波掩体条 | SVG / Canvas | 金色“可操作窗”滑块与呼吸脉动 |
+| `UI-03` | 张水牛呼噜声波掩体条 | SVG / Canvas | 金色“可操作窗”滑块与呼吸脉动 |
 | `UI-04` | 泡面温度计 & 香味条 | SVG / Canvas | 从沸腾红渐变至适口绿，香味飘向右上林学霸头像 |
 | `UI-05` | 静音手势模式吹气滑轨 | CSS / SVG | 仅在静音模式出现，供大拇指拖控力度 |
 | `UI-06` | 《303 宿舍违纪通报单》模板 | Canvas 合成 | 米黄旧纸纹理 + 红头框 + 哔哩哔哩大学宿管科印章 + 波形槽 + 二维码位 |
@@ -168,7 +168,7 @@
    [Style Lock], extreme close-up comedic horror jumpscare portrait facing directly into camera, young Chinese male college nerd wearing wire-rimmed glasses reflecting blinding cold white glare completely hiding his eyes, sharp dramatic shadows under nose, intense angry disappointed frown, looming upward angle, manga speed lines, exaggerated dark aura
    ```
 
-10. **`CHAR-06` 张雷公 · 掀被突脸 Jump Scare（9:16）**
+10. **`CHAR-06` 张水牛 · 掀被突脸 Jump Scare（9:16）**
     ```text
     [Style Lock], extreme close-up comedic horror jumpscare portrait facing directly into camera, burly goofy Chinese male college roommate throwing open a mosquito net violently, messy bedhead hair, wide bloodshot shocked eyes, mouth wide open mid-shout, dramatic low flashlight lighting from below, comic impact lines, hilarious yet startling
     ```
@@ -223,7 +223,7 @@
 | 编号 | 音效名称 | 循环/单次 | 目标时长 | 推荐 AI 音效生成 Prompt（英文直拷） |
 | :---: | :--- | :---: | :---: | :--- |
 | `SFX-01` | 303 深夜空调微嗡底噪 | 循环 | `10 s` | `subtle quiet dorm room air conditioner low hum at night, distant faint city ambiance, calm tense silence, clean seamless loop` |
-| `SFX-02` | 张雷公规律震天呼噜 | 循环 | `4.5 s` | `deep comedic exaggerated male snoring rhythm, one heavy inhale and rumbling exhale lasting 1.3 seconds followed by quiet pause, realistic close mic` |
+| `SFX-02` | 张水牛规律震天呼噜 | 循环 | `4.5 s` | `deep comedic exaggerated male snoring rhythm, one heavy inhale and rumbling exhale lasting 1.3 seconds followed by quiet pause, realistic close mic` |
 | `SFX-03` | 主角饥饿肚子咕咕叫 | 单次 | `1.8 s` | `funny loud stomach growling gurgle sound, hollow hungry rumble, close microphone, dry comic timing` |
 | `SFX-04` | 生锈铁架床梯吱呀 | 单次 | `0.9 s` | `creaky rusty metal bunk bed ladder rung squeak and dull thud, quiet dark room acoustics` |
 | `SFX-05` | 护栏滑降摩擦 + 摔地 | 单次 | `1.5 s` | `rapid fabric sliding down painted metal rail followed by a comical heavy thud on tiled floor` |
@@ -255,7 +255,7 @@
 | `VO-03` | 死因 `DEAD-03` 突脸 | “**都两点了还在吃，肖四背完了吗？！**” | `sharp sudden stern cold voice, shocking intensity, crisp enunciation` |
 | `VO-04` | 死因 `DEAD-02` 突脸 | “**吃个面叫得像在考场交白卷，滚去阳台！**” | `exasperated icy yelling, comedic sharpness` |
 
-#### 张雷公（2 号床 · 憨厚粗犷低音炮 · 音色：浑厚偏沙哑青年男声）
+#### 张水牛（2 号床 · 憨厚粗犷低音炮 · 音色：浑厚偏沙哑青年男声）
 | 编号 | 触发时机 | 配音台词 | 情绪 / 语音 Prompt |
 | :---: | :--- | :--- | :--- |
 | `VO-05` | 呼噜断档预警 | “嗯？……咋突然这么安静了……” | `groggy confused deep voice, waking up mid-snore, slurred` |

@@ -1,15 +1,15 @@
 // Each chapter owns an independent save. Story indices are append-only.
 class NightProgress {
- constructor(chapters,storage){
+ constructor(chapters,storage,profile='rush'){
    this.storage=storage
    this.saved=!!storage
    this.entries=chapters.map(ch=>{
-     const key='dorm303-v1-'+ch.id
+     const key='dorm303-v1-'+(profile==='rush'?'':profile+'-')+ch.id
      let data={}
      try{
        const raw=storage?.getItem(key)
        if(raw)data=JSON.parse(raw)||{}
-       else if(ch.id==='noodles'){
+       else if(profile==='rush'&&ch.id==='noodles'){
          data.best=Number(storage?.getItem('dorm303-score'))
          data.cards=JSON.parse(storage?.getItem('dorm303-stories')||'[]')
        }
@@ -41,7 +41,7 @@ class NightProgress {
    entry.best+=gain
    entry.wins++
    entry.stars=Math.max(entry.stars,g.stars)
-   entry.fastest=Math.min(entry.fastest||g.time,g.time)
+   if(!g.retries)entry.fastest=Math.min(entry.fastest||g.time,g.time)
    this.save(entry)
    return gain
  }

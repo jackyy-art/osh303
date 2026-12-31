@@ -104,11 +104,11 @@ function build(generate){
  generate({mark,lock,recline,box,ball,rod,line,part:(id,fn)=>{const old=joint;joint=id;fn();joint=old},lit:(e,fn)=>{const old=glow;glow=e;fn();glow=old}})
  // Static dorm, free actors and seven separately culled facade bays share a
  // single vertex stream. Only the index ranges change on camera movement.
- const mobile=new Set([9,10,11,29,33,34,48,57,70,71,82])
+ const mobile=new Set([9,10,11,29,33,34,48,57,70,71,82,19,27,40,46])
  const groups=Array.from({length:9},()=>[])
  for(let i=0;i<indices.length;i+=3){
    const id=pos[indices[i]*11+9]
-   const slot=mobile.has(id)?0:id>=74&&id<=80?id-72:id===81?7:1
+   const slot=id===84?3:id===83&&pos[indices[i]*11+2]<0?1:id===83?Math.max(2,Math.min(8,5+Math.round(pos[indices[i]*11]/8))):mobile.has(id)?0:id>=74&&id<=80?id-72:id===81?7:1
    groups[slot].push(indices[i],indices[i+1],indices[i+2])
  }
  const ordered=new Uint32Array(indices.length),ranges=[]
@@ -160,7 +160,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 pigment;
 layout(location=3) in vec2 motion;
 uniform mat4 cameraMatrix;
-uniform vec4 shift[84],pivot[84];
+uniform vec4 shift[88],pivot[88];
 uniform vec2 outline;
 out vec3 P,N,C;
 out float E;
@@ -205,6 +205,24 @@ void main(){
    vec2 center=vec2(1.28,2.52)+a.xz;
    mat2 turn=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
    P.xz=center+turn*(P.xz-center);
+   N.xz=turn*N.xz;
+ }
+ if((id==19||id==27||id==40||id==46)&&shift[83].w>0.){
+   if(id==27 && position.y>2.40){
+     float ear=pivot[47].x*smoothstep(2.40,2.58,position.y);
+     P.y-=ear*.12;
+     P.x+=sign(position.x-.21)*ear*.085;
+   }
+   if(id==27){
+     // Close only the iris and eyelid vertices. The skull keeps its silhouette.
+     float dx=abs(position.x-.21);
+     if(position.z> -2.47 && dx>.063 && dx<.218 && abs(position.y-2.172)<.082)
+       P.y-=pivot[47].y*(position.y-2.172)*.75;
+     P.z+=.14*pivot[47].z*smoothstep(1.8,2.14,position.y);
+   }
+   float yaw=shift[47].z;
+   mat2 turn=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
+   P.xz=b.xz+a.xz+turn*(P.xz-b.xz-a.xz);
    N.xz=turn*N.xz;
  }
  if(id==29||id==33||id==34){
@@ -368,16 +386,20 @@ void main(){
 }`
 function render(canvas,mesh,T){
  const stride=44
- const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(84*4),pivot:new Float32Array(84*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4),hallL:new Float32Array(4),hallR:new Float32Array(4)}
+ const data={cameraMatrix:new Float32Array(16),shift:new Float32Array(88*4),pivot:new Float32Array(88*4),event:new Float32Array(4),patrol:new Float32Array(4),sight:new Float32Array(4),hallL:new Float32Array(4),hallR:new Float32Array(4)}
  const attrs=['position','normal','pigment','motion']
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
  if(!gl)throw new Error('WebGL 2 不可用')
  if(T){
    const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
+   function makeGeometry(mesh){
    const geometry=new T.BufferGeometry()
    const buf=new T.InterleavedBuffer(mesh.vertices,11)
    attrs.forEach((name,i)=>geometry.setAttribute(name,new T.InterleavedBufferAttribute(buf,i===3?2:3,i*3)))
    geometry.setIndex(new T.BufferAttribute(mesh.indices,1))
+   return geometry
+   }
+   let geometry=makeGeometry(mesh)
    const material=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
      uniforms:Object.fromEntries(Object.entries(data).map(([k,value])=>[k,{value}]))})
    material.uniforms.outline={value:new T.Vector2()}
@@ -390,7 +412,11 @@ function render(canvas,mesh,T){
    model.frustumCulled=false
    const scene=new T.Scene(),cam=new T.Camera()
    scene.add(model,hull)
-   return {data,draw(){
+   return {data,replace(next){
+     geometry.dispose()
+     mesh=next
+     hull.geometry=model.geometry=geometry=makeGeometry(mesh)
+   },draw(){
      geometry.clearGroups()
      for(const range of visibleRanges(mesh,data.cameraMatrix))geometry.addGroup(range.start,range.count,0)
      stroke.uniforms.outline.value.set(2.6/canvas.width,2.6/canvas.height);renderer.setViewport(0,0,canvas.width,canvas.height);renderer.render(scene,cam)}}
@@ -411,7 +437,11 @@ function render(canvas,mesh,T){
  const u=Object.keys(data).map(k=>gl.getUniformLocation(program,k))
  const outline=gl.getUniformLocation(program,"outline")
  gl.enable(gl.DEPTH_TEST)
- return {data,draw(){
+ return {data,replace(next){
+   mesh=next
+   gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW)
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW)
+ },draw(){
    gl.viewport(0,0,canvas.width,canvas.height)
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.uniformMatrix4fv(u[0],false,data.cameraMatrix)

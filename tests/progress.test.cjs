@@ -58,7 +58,7 @@ test('chapter gate survives reload and legacy migration, never opens on failure'
  const restored=new Progress(defs,store)
  assert.equal(restored.available(restored.entries[1]),true)
  assert.equal(restored.total,3200)
- assert.deepEqual(restored.entries.map(e=>[...e.cards]),[[0],[0]])
+ assert.deepEqual(restored.entries.map(e=>[...e.cards]),[[0],[0],[]])
  const old=memory()
  old.setItem('dorm303-score','1500')
  const migrated=new Progress(defs,old)
