@@ -1,5 +1,11 @@
 const $=s=>document.querySelector(s)
 const paths={
+ timer:'<circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 4v4l3 2"/>',
+ wave:'<path d="M2 11v2m4-6v10m4-14v18m4-14v10m4-8v6m4-5v4"/>',
+ alarm:'<path d="M12 3 1.5 21h21L12 3Zm0 6v5m0 3v.3"/>',
+ sleep:'<path d="M3 12h7l-7 8h7m2-16h9l-9 10h9"/>',
+ ear:'<path d="M4 10a8 8 0 1 1 14 5c-2 2-2 7-7 7-2 0-4-2-4-4m1-8a4 4 0 1 1 7 3l-2 3"/>',
+
  book:'<path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15M6 9h3m6 0h3"/>',
  moon:'<path fill="currentColor" stroke="none" d="M20 15A9 9 0 0 1 9 3a9.6 9.6 0 1 0 11 12M17 1l1.2 3.8L22 6l-3.8 1.2L17 11l-1.2-3.8L12 6l3.8-1.2Z"/>',
  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q3 4 0 8M19 5q6 7 0 14"/>',
@@ -329,9 +335,8 @@ function boot(T){
    if(unlocked)snd.play('unlock',null,1.45)
    const gain=progress.finish(active,g)
    const again=()=>mode==='mic'&&!g.delivery?mic():play()
-   dialog(won?'303 夜巡社   ·   '+active.label+'通过':'303 夜巡社   ·   违纪通报',won?g.ending:'被发现了！',
-   (won?'<strong>'+'★'.repeat(g.stars)+'☆'.repeat(3-g.stars)+'　'+g.score+' 分</strong>'+(unlocked?'\n已解锁 · '+next.label+' '+next.title:'')+'\n个人积分 '+progress.total+'　'+(gain?'新纪录 +'+gain:'本夜最佳 '+active.best)+'\n'+active.result(g):g.reason)+
-   '\n夜话册 '+active.cards.size+' / '+active.stories.length+'　　本夜遇见 '+g.memories.size+' 则\n用时 '+ms(g.time)+'　借声 '+g.covered+' 次　预警 '+g.warnings+' 次\n\n'+g.log.slice().reverse().join('\n'),[...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
+   const report=nightReport(g,active,progress,gain,unlocked?next:null,icon)
+   dialog('303 夜巡社　/　'+active.label+(won?' · 通关纪要':' · 违纪通报'),report.title,report.body,[...(won&&next&&progress.available(next)?[['进入'+next.label,()=>launch(next)]]:[]),['重新开始',again],['选择关卡',choose],['主菜单',home]])
  }
  function begin(e,secondary=false){
    if(!game||paused||game.wait||game.done||game.move)return
@@ -430,7 +435,9 @@ function boot(T){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
  const bars=['林学霸','张雷公','王老六'].map((name,i)=>{
    const div=document.createElement('div')
-   div.innerHTML='<span class="portrait p'+(i+1)+'"></span>'+name+'<i><b></b></i>'
+   div.setAttribute('role','meter');div.setAttribute('aria-label',name+'警觉')
+   div.setAttribute('aria-valuemin','0');div.setAttribute('aria-valuemax','100')
+   div.innerHTML='<span class="portrait p'+(i+1)+'"></span><span class="sense"></span><output></output><i><b></b></i>'
    $('#watch').append(div)
    return div.querySelector('b')
  })
@@ -494,7 +501,17 @@ function boot(T){
      person.classList.toggle('alert',g.warn[i])
      person.classList.toggle('rustle',g.rustle===i&&g.rustleTicks>0)
      bar.style.width=g.alert[i]+'%'
-     bar.style.background=g.warn[i]?'#ff795d':'#75deb2'
+     const state=g.warn[i]?'alarm':g.alert[i]>0?'ear':'sleep'
+     if(person.dataset.state!==state){
+       person.dataset.state=state
+       person.querySelector('.sense').innerHTML=icon(state)
+     }
+     const level=String(Math.floor(g.alert[i]))
+     if(person.getAttribute('aria-valuenow')!==level){
+       person.setAttribute('aria-valuenow',level)
+       person.querySelector('output').textContent=level+'%'
+       person.title=person.getAttribute('aria-label')+' '+level+'%'
+     }
    })
    $('#heat').classList.toggle('delivery',!!task)
    $('#heat').classList.toggle('danger',!!task&&task.meter>.75&&s!=='signal')

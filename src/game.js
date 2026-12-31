@@ -24,7 +24,7 @@ class Night {
     this.memories=new Set()
     this.mint=false
     this.quietPackets=0
-    this.log=[]
+    this.noiseTrace=[]
     this.sound=()=>{}
     this.rustle=-1;this.rustleTicks=0
     this.notice=''
@@ -120,12 +120,15 @@ class Night {
       this.sound('warn')
     }
   }
+  get log(){
+    return this.noiseTrace.map(({name,mask,i,amount})=>name+' · '+(mask?'借声':'未掩护')+' · '+['林','张','王'][i]+' +'+amount.toFixed(1))
+  }
   noise(name,value,weights,mask=this.cover){
     const raw=weights.map(w=>w*value*(1-mask))
     const i=weights.indexOf(Math.max(...weights))
     this.quiet=this.idle=0
-    this.log.unshift(name+' · '+(mask?'借声':'未掩护')+' · '+['林','张','王'][i]+' +'+raw[i].toFixed(1))
-    this.log.length=Math.min(this.log.length,3)
+    this.noiseTrace.unshift({name,mask:!!mask,i,amount:raw[i]})
+    if(this.noiseTrace.length>3)this.noiseTrace.pop()
     if(mask)this.covered++
     raw.forEach((n,j)=>{if(!this.done)this.add(j,n,name+'声太响了')})
     // Quiet footfalls stay in the log. Only audible events interrupt dialogue.

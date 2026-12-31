@@ -275,8 +275,8 @@ class DeliveryNight extends (typeof module==='undefined'?Night:require('./game')
     if(w.caughtSight)hint='快离开光束，躲到柜子或推车后！'
     const exposed=hall||w.exposure>0||a==='door'
     const meter=exposed?w.exposure:this.taken?this.balance:Math.max(...this.alert)/100
-    const readout=exposed?(w.hidden?'掩体遮挡':'暴露 '+Math.round(100*w.exposure)+'%'):this.taken?'完好 '+this.integrity+'%':'室友警觉 '+Math.round(100*meter)+'%'
-    const detail=exposed?(w.light>0?'走廊灯亮了':'宿管 · '+({patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索',observe:'驻足观察'})[w.guard.state]):this.taken?(this.protect?'已护餐':'晃动 '+Math.round(100*this.balance)+'%'):'尾号 303'
+    const readout=exposed?(w.hidden?'掩体遮挡':'暴露 '+Math.round(100*w.exposure)+'%'):this.taken?'完好 '+this.integrity+'%' :''
+    const detail=exposed?(w.light>0?'走廊灯亮了':'宿管 · '+({patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索',observe:'驻足观察'})[w.guard.state]):this.taken?(this.protect?'已护餐':'晃动 '+Math.round(100*this.balance)+'%'):''
     return {title,hint,primary:labels[a]||'查看路线',secondary,point,pointLabel,meter,readout,detail}
   }
 }
