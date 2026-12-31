@@ -19,7 +19,7 @@ class Lookout {
    c.fillStyle=col;c.textAlign=align;c.font='bold '+size+'px system-ui';c.fillText(t,x,y)
   }
   const mint='#86f7ce',gold='#ffd06b',red='#ff886a',ink='#0c172e'
-  const status=['lights','sweep'].includes(g.stage)?'查寝':({observe:'驻足',patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索'})[h.state]
+  const status=['lights','sweep'].includes(g.stage)?'查寝':w.checkingDoor?'查门':({observe:'驻足',patrol:'巡逻',listen:'倾听',inspect:'调查',search:'搜索'})[h.state]
   text('3F  /  '+status,24,42,w.exposure?red:mint,35)
   text(w.exposure?'暴露 '+Math.ceil(100*w.exposure)+'%':w.hidden?'掩体后':g.region==='hall'?'近 '+(300+w.section(g.x))+' 室':g.region==='balcony'?'303 阳台':'303 室',420,42,w.exposure?red:'#d4e4ff',32,'center')
   text(full?'收起  −':'全层  ＋',817,42,mint,32,'right')
@@ -74,12 +74,12 @@ class Lookout {
   if(!g.taken)dot(px(12.9),py(4.8),9,gold)
   if(w.visitor)dot(px(8),py(3.82),6,'#f3a099')
   if(Math.abs(h.x-center)<14){
-   c.save();c.beginPath();c.rect(px(-29),py(3.86),58*sx,1.8*sz);c.clip()
+   c.save();c.beginPath();c.rect(px(-29),py(-1.16),58*sx,6.96*sz);c.clip()
    c.fillStyle='rgba(255,206,112,.42)';c.beginPath();c.moveTo(px(h.x),py(h.z))
    for(let i=-12;i<=12;i++){
      const t=h.angle+i*h.half/12,dx=Math.sin(t),dz=Math.cos(t)
      let r=.1
-     while(r<h.range&&h.z+dz*r>=3.75&&h.z+dz*r<=5.8&&!w.blocked(h.x+dx*r,h.z+dz*r,h))r+=.14
+     while(r<h.range&&h.z+dz*r>=-1.16&&h.z+dz*r<=5.8&&!w.blocked(h.x+dx*r,h.z+dz*r,h))r+=.14
      c.lineTo(px(h.x+dx*r),py(h.z+dz*r))
    }
    c.fill();c.restore();dot(px(h.x),py(h.z),10,red)

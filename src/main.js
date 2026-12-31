@@ -446,7 +446,7 @@ function boot(T){
    if(g.done)return
    snd.update(g);collect()
    let [speaker,title,button,hint,second]=stageText[s]||[0,'','','']
-   const travel=s==='haul'||g.walkingStage||s==='stairs'||s==='climb'
+   const travel=s==='signal'||s==='haul'||g.walkingStage||s==='stairs'||s==='climb'
    stick.hidden=!(travel&&mobile)
    $('#controls').classList.toggle('travel',travel&&mobile)
    $('#controls').classList.toggle('moving',travel)
@@ -474,7 +474,7 @@ function boot(T){
    $('#voiceCode').hidden=!(g.delivery&&s==='signal')
    if(g.delivery&&s==='signal'){
      set('#voiceCode',mode==='mic'?'关麦 · '+Math.round(snd.level())+' dB':'开麦哼暗号')
-     if(mode==='mic')task.hint='呼噜时轻哼两短一长 · 每声之间停一下'
+     if(mode==='mic')task.hint='呼噜时哼两短一长 · 移动松绳关麦'
    }
    if(g.delivery&&s==='stairs')title='外卖到了，别让他敲门'
    $('#lookout').hidden=$('#kit').hidden=!g.delivery

@@ -288,10 +288,14 @@ void main(){
      light+=lamp(vec3(center-.35,1.63,-2.2),n,section%2==0?vec3(.42,.55,.91):vec3(.98,.49,.17),1.6);
    }
    light+=lamp(vec3(.16,2.55,-5.01),n,vec3(.25,.57,.88),1.88);
-   if(P.z>=2.25){
+   if(P.z>=-1.16){
      vec2 d=P.xz-patrol.xy;
      float dist=max(.001,length(d)),facing=dot(d/dist,patrol.zw);
-     bool through=P.z>=3.5||(sight.w>=.75&&abs(patrol.x+d.x*(3.5-patrol.y)/d.y)<=.8);
+     bool through=P.z>=3.5;
+     if(!through && sight.w>.08){
+       float crossX=patrol.x+d.x*(3.5-patrol.y)/d.y;
+       through=abs(crossX)<=.8&&crossX>=.8-1.6*sight.w;
+     }
      if(through&&dist<sight.x&&!cover(patrol.xy,d,-2.4)&&!cover(patrol.xy,d,2.35)&&
         !cover(patrol.xy,d,center+(center<0.?-2.4:2.35))&&
         !cover(patrol.xy,d,center+8.+(center+8.<0.?-2.4:2.35))&&

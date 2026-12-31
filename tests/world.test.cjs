@@ -4,10 +4,12 @@ const setup=()=>[new DormWorld(()=>.4),{x:0,z:2.8,sound(){},tip(){},fail(reason)
 const run=(w,g,n)=>{while(n--&&!g.reason)w.step(g)}
 test('Continuous floor plan, doorway cannot crush or teleport the player',()=>{
  const [w,g]=setup()
+ // Isolate the hinge from patrol detection while standing in the open door.
+ w.guard.x=24
  w.move(g,0,3);assert.ok(g.z<=3.04)
  w.toggleDoor();run(w,g,74);w.move(g,0,.5)
- w.toggleDoor();run(w,g,96);assert.equal(w.door,1)
- w.move(g,0,.5);run(w,g,80);assert.equal(w.door,0)
+ w.toggleDoor();run(w,g,96);assert.equal(w.door,1);assert.ok(w.doorHeld)
+ w.move(g,0,.5);run(w,g,80);assert.equal(w.door,0);assert.ok(!w.doorHeld&&!g.reason)
  assert.equal(w.zone(g.x,g.z),'hall')
  w.move(g,0,-8);assert.ok(g.z>=3.9)
  w.toggleDoor(true);w.move(g,0,-2);w.move(g,1.4,0);w.move(g,0,-8)
@@ -113,4 +115,43 @@ test('Far corridor incident is local and fires once per room',()=>{
  assert.deepEqual(events,['slipper'])
  assert.equal(w.lightAt(-24),1)
  assert.equal(w.guard.state,'patrol')
+})
+test('The door aperture opens from the handle side before it admits a walker',()=>{
+ const [w]=setup()
+ Object.assign(w.guard,{x:0,angle:Math.PI})
+ w.door=.4
+ assert.equal(w.sees(.54,2.9),true)
+ assert.equal(w.sees(-.54,2.9),false)
+ assert.equal(w.valid(.54,3.3),false)
+ w.door=0
+ assert.equal(w.sees(.54,2.9),false)
+})
+test('Patrol notices an open 303 from either approach and catches an exposed player inside',()=>{
+ for(const dir of [-1,1]){
+   const [w,g]=setup()
+   Object.assign(w.guard,{x:-dir*3,dir})
+   g.z=.35;w.door=w.doorTarget=1
+   run(w,g,30);assert.ok(w.checkingDoor&&!g.reason)
+   run(w,g,75);assert.ok(w.exposure>0&&w.exposure<1)
+   assert.equal(w.guard.x,0);assert.equal(w.guard.walking,false)
+   run(w,g,80);assert.match(g.reason,/303/)
+ }
+})
+test('Closing in time or stepping off the sightline breaks inspection without trapping the guard',()=>{
+ for(const close of [true,false]){
+   const [w,g]=setup()
+   w.door=w.doorTarget=1;w.guard.x=0;g.z=2.82
+   run(w,g,22);assert.ok(w.caughtSight&&w.checkingDoor)
+   if(close)w.toggleDoor()
+   else g.x=1.48
+   run(w,g,260)
+   assert.equal(g.reason,undefined);assert.ok(w.escaped&&!w.checkingDoor)
+   assert.ok(Math.abs(w.guard.x)>3)
+ }
+})
+test('An empty doorway draws investigation but does not expose a player on the balcony',()=>{
+ const [w,g]=setup()
+ g.z=-4.55;w.door=w.doorTarget=1
+ run(w,g,90);assert.ok(w.checkingDoor)
+ run(w,g,325);assert.ok(!w.checkingDoor&&!g.reason&&!w.exposure)
 })

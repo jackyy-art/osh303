@@ -4,6 +4,7 @@ class DormWorld {
   constructor(random=Math.random){
     this.random=random
     this.door=this.doorTarget=this.exposure=0
+    this.checkingDoor=this.doorHeld=this.checkedPass=false
     this.lights=Array(7).fill(0)
     this.timers=Array(7).fill(0)
     this.playerX=this.footDistance=0
@@ -68,7 +69,7 @@ class DormWorld {
     if(strength>=.5)this.illuminate(x,240)
     else if(z>=3.5&&strength>=.22)this.illuminate(x,105)
     if(strength<.16||Math.hypot(x-h.x,z-h.z)>strength*10+.3)return
-    if(this.cooldown>0&&strength<.5)return
+    if(this.checkingDoor||this.cooldown>0&&strength<.5)return
     this.cooldown=90
     h.targetX=Math.max(-28.4,Math.min(28.4,x))
     h.targetZ=z
@@ -81,7 +82,9 @@ class DormWorld {
   blocked(x,z,h=this.guard){
     if(z<3.5){
       const cross=h.x+(x-h.x)*(h.z-3.5)/(h.z-z)
-      if(this.door<.75||Math.abs(cross)>.8)return true
+      // Hinged on the left. The free edge opens on the right before
+      // there is enough room to walk through. Keep the shader in sync.
+      if(this.door<=.08||Math.abs(cross)>.8||cross<.8-1.6*this.door)return true
     }
     // Intersect the sight segment against the physical (not expanded) boxes.
     for(const c of this.covers){
@@ -101,7 +104,7 @@ class DormWorld {
   }
   sees(x,z){
     const h=this.guard,dx=x-h.x,dz=z-h.z,r=Math.hypot(dx,dz)
-    if(z<2.25||r>h.range||this.blocked(x,z))return false
+    if(z< -1.16||r>h.range||this.blocked(x,z))return false
     return r<.51||dx*Math.sin(h.angle)+dz*Math.cos(h.angle)>=r*Math.cos(h.half)
   }
   // Visit all seven doors and both stair landings. After a distraction,
@@ -113,6 +116,30 @@ class DormWorld {
     h.destination=(h.dir>0?stops:stops.reverse()).find(x=>(x-h.x)*h.dir>.01)
     h.state='patrol'
     h.timer=0
+  }
+  checkDoor(g){
+    const h=this.guard
+    if(Math.abs(h.x)>3.6)this.checkedPass=false
+    if(!this.checkingDoor&&!this.checkedPass&&this.door>=.32&&Math.abs(h.x)<=2.35&&
+        (h.x*h.dir<=0||Math.abs(h.x)<1)){
+      this.checkingDoor=this.checkedPass=this.investigated=true
+      h.state='inspect';h.targetX=0;h.targetZ=3.5
+      this.illuminate(0,245)
+      g.sound('warn');g.tip('李大爷：303 怎么开着门？')
+    }
+    if(!this.checkingDoor)return
+    if(h.state==='patrol'){
+      this.checkingDoor=false
+      return
+    }
+    if(h.state==='search'){
+      // The first sweep lingers on the centre aisle, then checks both jambs.
+      const age=136-h.timer
+      h.angle=Math.PI+.16*Math.sin(age*.052)
+      h.range=6.43
+      h.half=.67
+      this.illuminate(0,55)
+    }
   }
   patrol(){
     const h=this.guard
@@ -184,9 +211,13 @@ class DormWorld {
     this.playerX=g.x
     this.ambientStep()
     const inFrame=g.z>3.04&&g.z<3.9
+    const held=inFrame&&!this.doorTarget
+    if(held&&!this.doorHeld)g.tip('让开门槛，门才关得上。')
+    this.doorHeld=held
     const delta=this.fast?1:1/72
     if(this.doorTarget)this.door=Math.min(1,this.door+delta)
     else if(!inFrame)this.door=Math.max(0,this.door-delta)
+    this.checkDoor(g)
     // A neighbour cracks the door after hearing movement. Their footsteps
     // can attract the guard, but they never trigger an instant loss.
     if(g.z>=3.9&&!this.visitTime&&!this.metVisitor&&g.x>2.5&&
@@ -226,8 +257,8 @@ class DormWorld {
     const last=this.exposure
     if(this.caughtSight){
       this.exposure=Math.min(1,last+1/72)
-      if(!last){g.sound('warn');g.tip('手电照过来了！躲到掩体后。')}
-      if(this.exposure>=1-1e-8)g.fail('被手电照住了！避开光束，借消防柜或推车遮挡。',3)
+      if(!last){g.sound('warn');g.tip(g.z<3.9?'手电照进来了！快退到门侧或关门。':'手电照过来了！躲到掩体后。')}
+      if(this.exposure>=1-1e-8)g.fail(g.z<3.9?'手电照进了 303！经过门口后随手关门，查寝时避开正对门的过道。':'被手电照住了！避开光束，借消防柜或推车遮挡。',3)
     }else{
       this.exposure=Math.max(0,last-1/35)
       if(last&&!this.exposure){this.escaped=true;g.sound('safe')}

@@ -108,3 +108,26 @@ test('Door-side visit does not consume the protection control or respawn the ord
  g.press();assert.ok(g.taken&&!g.extraBag&&g.protect)
  g.x=12.9;assert.notEqual(g.action(),'parcel')
 })
+test('Leaving a signal cancels a held hum and preserves completed beats for re-entry',()=>{
+ const g=new DeliveryNight()
+ Object.assign(g,{x:0,z:-4.45,ordered:true});g.goto('walk');g.press()
+ g.beat=40;g.press();tick(g,6);g.release();assert.equal(g.hums,1)
+ tick(g,18);g.press();g.steer(1,0);tick(g,5);g.release()
+ assert.equal(g.stage,'walk');assert.ok(g.x>.1);assert.equal(g.hums,1)
+ g.steer(0,0);g.press();assert.equal(g.stage,'signal')
+ g.press(true);assert.equal(g.stage,'walk')
+})
+test('A held approach is ignored until neutral. Hauling lets go on a deliberate down input',()=>{
+ const g=new DeliveryNight()
+ Object.assign(g,{x:0,z:-4.45,ordered:true});g.goto('walk');g.steer(-1,0);g.press()
+ tick(g,4);assert.equal(g.stage,'signal')
+ g.steer(0,0);tick(g,1);g.hums=3;g.goto('haul');g.haulFrames=80
+ g.steer(1,0);tick(g,5);assert.equal(g.stage,'haul')
+ g.steer(0,1);tick(g,4);assert.equal(g.stage,'walk');assert.ok(g.z> -4.4)
+ g.steer(0,0);g.press();assert.equal(g.stage,'haul');assert.equal(g.haulFrames,80)
+})
+test('Balcony exit slides along the right wall and clears both narrow jambs',()=>{
+ const g=new DeliveryNight()
+ Object.assign(g,{x:1.98,z:-4.4,ordered:true});g.goto('walk');g.steer(0,1);tick(g,102)
+ assert.ok(g.z> -1.16&&g.x<=1.57)
+})
